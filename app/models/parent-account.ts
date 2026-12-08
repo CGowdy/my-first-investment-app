@@ -1,3 +1,4 @@
-import {IUser} from "@models/user";
+import type {GuardianAccountDto} from "@models/dto/guardian-account";
 
-export type ParentAccount = IUser;
+/** @deprecated Prefer GuardianAccountDto. */
+export type ParentAccount = GuardianAccountDto;

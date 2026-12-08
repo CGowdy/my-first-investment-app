@@ -1,8 +1,8 @@
-import type {ChildAccount} from "@models/child-account";
-import type {UpdateChildAccountInput} from "@models/child-account-profile";
+import type {UpdateChildAccountCommand} from "@models/commands/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {isValidPrototypePassword} from "./prototype-password-policy";
 
-export function parseUpdateChildAccount(value: unknown): UpdateChildAccountInput | null {
+export function parseUpdateChildAccount(value: unknown): UpdateChildAccountCommand | null {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
 
     const input = value as Record<string, unknown>;
@@ -29,9 +29,9 @@ export function parseUpdateChildAccount(value: unknown): UpdateChildAccountInput
 }
 
 export function applyChildAccountProfileUpdate(
-    child: ChildAccount,
-    update: UpdateChildAccountInput,
-): ChildAccount {
+    child: ChildAccountRecord,
+    update: UpdateChildAccountCommand,
+): ChildAccountRecord {
     return {
         ...child,
         displayName: update.displayName,

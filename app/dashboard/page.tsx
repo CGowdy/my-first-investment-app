@@ -4,7 +4,7 @@ import Login from "../components/Login";
 import ChildDashboard from "./child-dashboard/ChildDashboard";
 import ParentDashboard from "./parent-dashboard/ParentDashboard";
 import {AuthContext} from "@contexts/AuthContext";
-import {ChildAccount} from "@models/child-account";
+import type {ChildAccountDto} from "@models/dto/child-account";
 import Button from "@components/button/Button";
 import {ClientContext, ClientModeContext} from "@contexts/ClientContext";
 import {ClientType} from "../enums/clientType";
@@ -23,7 +23,7 @@ export default function Dashboard() {
 	const demoEnabled = useContext(ClientModeContext) === ClientType.Mock;
 	const automaticDemoStarted = useRef(false);
 	const router = useRouter();
-	const [preview, setPreview] = useState<{guardianId: string; child: ChildAccount} | null>(null);
+	const [preview, setPreview] = useState<{guardianId: string; child: ChildAccountDto} | null>(null);
 	const previewChild = preview && preview.guardianId === user?._id ? preview.child : null;
 	const resetDemo = async () => {
 		if (canResetDemo(client)) await client.resetDemo();

@@ -1,5 +1,5 @@
 import LabelledInput from "@components/LabeledInput";
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountDto} from "@models/dto/child-account";
 import {useMemo, useState} from "react";
 import {buildGrowthProjection} from "../../domain/growth-projection";
 import {GrowthProjectionChart} from "./GrowthProjectionChart";
@@ -10,7 +10,7 @@ const horizons = [
     {days: 1825, label: "5 years"},
 ];
 
-export function GrowthLab({child}: {child: ChildAccount}) {
+export function GrowthLab({child}: {child: ChildAccountDto}) {
     const [pretendChange, setPretendChange] = useState("");
     const [days, setDays] = useState(365);
     const numericChange = pretendChange.trim() === "" ? 0 : Number(pretendChange);

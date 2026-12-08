@@ -1,4 +1,6 @@
-import {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
+import type {TransactionRecord} from "@models/records/transaction";
+import type {UserRecord} from "@models/records/user";
 import {
     Collection,
     ensureUserUsernameUniqueIndex,
@@ -7,9 +9,7 @@ import {
     isDuplicateKeyError,
     withMongoTransaction,
 } from "@server/database/mongodb";
-import {Transaction} from "@models/transaction";
 import {hashPassword} from "../../server/auth/password";
-import type {StoredUser} from "../../server/auth/types";
 import {toAuthenticatedChildAccount} from "../auth/security";
 import {readSession} from "../../server/auth/session";
 import {createChildAccountRecords, parseCreateChildAccount} from "../../domain/child-account-provisioning";
@@ -41,7 +41,7 @@ export const POST = async (req: Request) => {
         const passwordHash = await hashPassword(requestData.password);
 
         const result = await withMongoTransaction(async databaseSession => {
-            const existingUser = (await findOne<StoredUser>(
+            const existingUser = (await findOne<UserRecord>(
                 Collection.Users,
                 {username: requestData.username},
                 databaseSession,
@@ -49,7 +49,7 @@ export const POST = async (req: Request) => {
             if (existingUser) return {error: "USERNAME_TAKEN" as const};
 
             const createdAt = new Date();
-            const storedChildAccount: Omit<ChildAccount, "_id"> = {
+            const storedChildAccount: Omit<ChildAccountRecord, "_id"> = {
                 username: requestData.username,
                 displayName: requestData.displayName,
                 isChildAccount: true,
@@ -70,13 +70,13 @@ export const POST = async (req: Request) => {
                 interest: requestData.interest,
                 createdAt,
             });
-            await insertOneOrThrow<Transaction>(
+            await insertOneOrThrow<TransactionRecord>(
                 Collection.Transactions,
                 records.openingTransaction,
                 databaseSession,
             );
 
-            await insertOneOrThrow<StoredUser>(Collection.Users, records.user, databaseSession);
+            await insertOneOrThrow<UserRecord>(Collection.Users, records.user, databaseSession);
 
             return {child: records.childAccount};
         });

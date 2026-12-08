@@ -2,15 +2,15 @@ import Button from "@components/button/Button";
 import LabelledInput from "@components/LabeledInput";
 import {ClientContext} from "@contexts/ClientContext";
 import type IClient from "@models/client";
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountDto} from "@models/dto/child-account";
 import {Dialog} from "@headlessui/react";
 import {useContext, useState} from "react";
 
 type EditChildAccountDialogProps = {
-    child: ChildAccount;
+    child: ChildAccountDto;
     isOpen: boolean;
     onRequestClose: () => void;
-    onChildUpdated: (child: ChildAccount) => void;
+    onChildUpdated: (child: ChildAccountDto) => void;
 };
 
 export function EditChildAccountDialog({child, isOpen, onRequestClose, onChildUpdated}: EditChildAccountDialogProps) {
@@ -44,7 +44,7 @@ export function EditChildAccountDialog({child, isOpen, onRequestClose, onChildUp
 
         setSaving(true);
         setError("");
-        let updatedProfile: ChildAccount | null = null;
+        let updatedProfile: ChildAccountDto | null = null;
         try {
             updatedProfile = await client.updateChildAccount(child._id!, {
                 displayName,
@@ -54,7 +54,7 @@ export function EditChildAccountDialog({child, isOpen, onRequestClose, onChildUp
             });
             onChildUpdated(updatedProfile);
 
-            const balancedAccount = await client.setBalance(child._id!, desiredBalance);
+            const balancedAccount = await client.setBalance({childId: child._id!, targetBalance: desiredBalance});
             onChildUpdated(balancedAccount);
             onRequestClose();
         } catch (saveError) {

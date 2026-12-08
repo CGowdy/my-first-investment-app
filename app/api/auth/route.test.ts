@@ -1,7 +1,7 @@
 /** @jest-environment node */
 
 import type {ClientSession} from "mongodb";
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import type {StoredUser} from "../../server/auth/types";
 import {findById, findOne, withMongoTransaction} from "@server/database/mongodb";
 import {verifyPassword} from "../../server/auth/password";
@@ -44,7 +44,7 @@ const childUser: StoredUser = {
     passwordHash: "hash",
     isChildAccount: true,
 };
-const child: ChildAccount = {
+const child: ChildAccountRecord = {
     _id: "child-1",
     username: "kid",
     displayName: "Kid",

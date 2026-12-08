@@ -1,5 +1,6 @@
-import type {IUser} from "@models/user";
+import type {UserRecord} from "@models/records/user";
 
-export interface StoredUser extends IUser {
-    passwordHash: string;
-}
+/** @deprecated Prefer UserRecord from @models/records/user. */
+export type StoredUser = UserRecord;
+
+export type {UserRecord};

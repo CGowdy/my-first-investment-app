@@ -1,7 +1,7 @@
 /** @jest-environment node */
 
 import type {ClientSession} from "mongodb";
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {ApprovalStatus} from "@models/transaction";
 import {findById, insertOne, updateOneById, withMongoTransaction} from "@server/database/mongodb";
 import {readSession} from "../../../../server/auth/session";
@@ -30,7 +30,7 @@ const mockedPersistChildGrowth = jest.mocked(persistChildGrowth);
 const databaseSession = {} as ClientSession;
 const childId = "507f1f77bcf86cd799439011";
 const familyId = "guardian-1";
-const child: ChildAccount = {
+const child: ChildAccountRecord = {
     _id: childId,
     username: "kid",
     displayName: "Kid",

@@ -1,4 +1,4 @@
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {
     approvePurchaseRequest,
@@ -7,7 +7,7 @@ import {
     parsePurchaseRequestBody,
 } from "./purchase-request";
 
-const child: ChildAccount = {
+const child: ChildAccountRecord = {
     _id: "child-1",
     username: "kid",
     displayName: "Kid",

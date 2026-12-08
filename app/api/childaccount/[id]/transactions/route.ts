@@ -1,5 +1,5 @@
 import {Collection, findById, findMany, insertOne} from "@server/database/mongodb";
-import {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {toTransactionDtoList} from "@models/mappers/transaction";
 import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {createPurchaseRequest, parsePurchaseRequestBody} from "../../../../domain/purchase-request";
@@ -13,8 +13,8 @@ import {
 } from "../../../../server/http/api-response";
 import {readJsonBody} from "../../../../server/http/read-json";
 
-async function loadChild(id: string): Promise<ChildAccount | null> {
-    return (await findById<ChildAccount>(Collection.ChildAccounts, id))?.document ?? null;
+async function loadChild(id: string): Promise<ChildAccountRecord | null> {
+    return (await findById<ChildAccountRecord>(Collection.ChildAccounts, id))?.document ?? null;
 }
 
 export async function POST(req: Request, {params}: {params: Promise<{id: string}>}) {

@@ -1,13 +1,18 @@
 import IClient from "@models/client";
-import type {AuthenticatedAccount, GuardianRegistrationData, LoginData} from "@models/auth";
-import type {CreateChildAccountCommand, UpdateChildAccountCommand} from "@models/commands/child-account";
+import type {AuthenticatedAccount, LoginCommand, RegisterGuardianCommand} from "@models/auth";
+import type {
+    AdjustChildBalanceCommand,
+    CreateChildAccountCommand,
+    SetChildBalanceCommand,
+    UpdateChildAccountCommand,
+} from "@models/commands/child-account";
 import type {
     CreatePurchaseRequestCommand,
     DecidePurchaseRequestCommand,
 } from "@models/commands/purchase-request";
+import type {ChildAccountDto} from "@models/dto/child-account";
 import type {TransactionDto} from "@models/dto/transaction";
 import {Option} from "@models/option";
-import {ChildAccount} from "@models/child-account";
 import type {ChildReport} from "@models/child-report";
 import {readApiErrorMessage} from "./read-api-error";
 
@@ -15,7 +20,7 @@ type DeleteChildAccountResponse = {deletedCount: number};
 
 export default class MongoDbClient implements IClient {
 
-    async registerGuardian(registration: GuardianRegistrationData): Promise<AuthenticatedAccount> {
+    async registerGuardian(registration: RegisterGuardianCommand): Promise<AuthenticatedAccount> {
         const response = await fetch("/api/auth/register", {
             method: "POST",
             body: JSON.stringify(registration),
@@ -26,7 +31,7 @@ export default class MongoDbClient implements IClient {
         return await response.json() as AuthenticatedAccount;
     }
 
-    async auth(userData: LoginData, options?: Option | undefined): Promise<AuthenticatedAccount | null> {
+    async auth(userData: LoginCommand, options?: Option | undefined): Promise<AuthenticatedAccount | null> {
         try {
             const response = await fetch(`/api/auth`, {
                 method: "POST",
@@ -54,7 +59,7 @@ export default class MongoDbClient implements IClient {
         await fetch(`/api/auth`, {method: "DELETE"});
     }
 
-    async addChildUser(childData: CreateChildAccountCommand, options?: Option | undefined): Promise<ChildAccount | null> {
+    async addChildUser(childData: CreateChildAccountCommand, options?: Option | undefined): Promise<ChildAccountDto | null> {
         const response = await fetch("/api/childaccount", {
             method: "POST",
             body: JSON.stringify(childData),
@@ -62,10 +67,10 @@ export default class MongoDbClient implements IClient {
         if (!response.ok) {
             throw new Error(await readApiErrorMessage(response, "Unable to create child account"));
         }
-        return await response.json() as ChildAccount;
+        return await response.json() as ChildAccountDto;
     }
 
-    async updateChildAccount(childId: string, childData: UpdateChildAccountCommand): Promise<ChildAccount> {
+    async updateChildAccount(childId: string, childData: UpdateChildAccountCommand): Promise<ChildAccountDto> {
         const response = await fetch(`/api/childaccount/${childId}`, {
             method: "PATCH",
             body: JSON.stringify(childData),
@@ -73,23 +78,23 @@ export default class MongoDbClient implements IClient {
         if (!response.ok) {
             throw new Error(await readApiErrorMessage(response, "Unable to update child account"));
         }
-        return await response.json() as ChildAccount;
+        return await response.json() as ChildAccountDto;
     }
 
-    async getChildAccounts(parentId: string, options?: Option | undefined): Promise<ChildAccount[]|null> {
-        try{
+    async getChildAccounts(parentId: string, options?: Option | undefined): Promise<ChildAccountDto[] | null> {
+        try {
             const url = `/api/parent/${parentId}/childaccount`;
-            return await this.get<ChildAccount[]>(url);
+            return await this.get<ChildAccountDto[]>(url);
         } catch (e) {
             console.log(e);
             return null;
         }
     }
 
-    async getChildAccount(childUserId: string): Promise<ChildAccount> {
-        try{
-            const response = await this.get<ChildAccount>(`/api/childaccount/${childUserId}`);
-            return response as ChildAccount;
+    async getChildAccount(childUserId: string): Promise<ChildAccountDto> {
+        try {
+            const response = await this.get<ChildAccountDto>(`/api/childaccount/${childUserId}`);
+            return response as ChildAccountDto;
         } catch (e) {
             console.log(e);
             throw e;
@@ -97,9 +102,9 @@ export default class MongoDbClient implements IClient {
     }
 
     async deleteChildAccount(childId: string, options?: Option | undefined): Promise<void> {
-        try{
+        try {
             const response = await this.delete<DeleteChildAccountResponse>(`/api/childaccount/${childId}`);
-            if(response?.deletedCount === 0) console.log('no user deleted');
+            if (response?.deletedCount === 0) console.log('no user deleted');
             return Promise.resolve();
         } catch (e) {
             console.log(e);
@@ -140,15 +145,15 @@ export default class MongoDbClient implements IClient {
         return response as Promise<TransactionDto[]>;
     }
 
-    async adjustBalance(childUserId: string, adjustment: number, options?: Option | undefined): Promise<ChildAccount> {
-        const response = await fetch(`/api/childaccount/${childUserId}/adjustment`, {
+    async adjustBalance(command: AdjustChildBalanceCommand, options?: Option | undefined): Promise<ChildAccountDto> {
+        const response = await fetch(`/api/childaccount/${command.childId}/adjustment`, {
             method: "POST",
-            body: JSON.stringify({amount: adjustment}),
+            body: JSON.stringify({amount: command.amount}),
         });
         if (!response.ok) {
             throw new Error(await readApiErrorMessage(response, "Unable to adjust balance"));
         }
-        return await response.json() as ChildAccount;
+        return await response.json() as ChildAccountDto;
     }
 
     async getChildReport(childUserId: string): Promise<ChildReport> {
@@ -159,18 +164,18 @@ export default class MongoDbClient implements IClient {
         return await response.json() as ChildReport;
     }
 
-    async setBalance(childUserId: string, balance: number): Promise<ChildAccount> {
-        const response = await fetch(`/api/childaccount/${childUserId}/adjustment`, {
+    async setBalance(command: SetChildBalanceCommand): Promise<ChildAccountDto> {
+        const response = await fetch(`/api/childaccount/${command.childId}/adjustment`, {
             method: "POST",
-            body: JSON.stringify({targetBalance: balance}),
+            body: JSON.stringify({targetBalance: command.targetBalance}),
         });
         if (!response.ok) {
             throw new Error(await readApiErrorMessage(response, "Unable to set balance"));
         }
-        return await response.json() as ChildAccount;
+        return await response.json() as ChildAccountDto;
     }
 
-    private async get<T>(url: string, body?: any, headers?: any):Promise<T | null> {
+    private async get<T>(url: string, body?: any, headers?: any): Promise<T | null> {
         try {
             const response = await fetch(url, {
                 method: 'GET',
@@ -184,47 +189,45 @@ export default class MongoDbClient implements IClient {
         }
     }
 
-    private async post<T>(url: string, body?: any, headers?: any):Promise<T | null> {
-        try{
-            const response = await fetch(url,{
+    private async post<T>(url: string, body?: any, headers?: any): Promise<T | null> {
+        try {
+            const response = await fetch(url, {
                 method: 'POST',
                 body: JSON.stringify(body),
                 headers: headers
             });
             return await response.json();
-        }catch (e){
+        } catch (e) {
             console.log(e);
             return null;
         }
     }
 
-    private async put<T>(url:string, body?:any, headers?:any): Promise<T | null>{
-        try{
-            const response = await fetch(url,{
+    private async put<T>(url: string, body?: any, headers?: any): Promise<T | null> {
+        try {
+            const response = await fetch(url, {
                 method: 'PUT',
                 body: JSON.stringify(body),
                 headers: headers
             });
             return await response.json();
-        }catch (e){
+        } catch (e) {
             console.log(e);
             return null;
         }
     }
 
-    private async delete<T>(url:string, body?:any, headers?:any):Promise<T | null>{
-        try{
-            const response = await fetch(url,{
+    private async delete<T>(url: string, body?: any, headers?: any): Promise<T | null> {
+        try {
+            const response = await fetch(url, {
                 method: 'DELETE',
                 body: JSON.stringify(body),
                 headers: headers
             });
             return await response.json();
-        }catch (e){
+        } catch (e) {
             console.log(e);
             return null;
         }
     }
-
-
 }

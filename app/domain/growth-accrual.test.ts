@@ -1,8 +1,8 @@
 import {ApprovalStatus} from "@models/transaction";
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {calculateDailyGrowth, createGrowthAccrual} from "./growth-accrual";
 
-const child: ChildAccount = {
+const child: ChildAccountRecord = {
     _id: "child-1",
     username: "kid",
     displayName: "Kid",

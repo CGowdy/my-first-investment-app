@@ -1,12 +1,12 @@
-import type {ChildAccount} from "@models/child-account";
-import {ApprovalStatus, type Transaction} from "@models/transaction";
+import type {ChildAccountRecord} from "@models/records/child-account";
+import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {createLedgerBalances} from "./ledger-entry";
 
 export type GrowthAccrualDecision = {
     accrued: boolean;
     elapsedDays: number;
-    account: ChildAccount;
-    transaction?: Transaction;
+    account: ChildAccountRecord;
+    transaction?: TransactionRecord;
 };
 
 export const GROWTH_ACTOR_ID = "system:growth-rule";
@@ -33,7 +33,7 @@ export function calculateCompoundedBalance(
 }
 
 export function createGrowthAccrual(
-    child: ChildAccount,
+    child: ChildAccountRecord,
     asOf: Date,
     options: {checkpointIfZero?: boolean} = {},
 ): GrowthAccrualDecision {

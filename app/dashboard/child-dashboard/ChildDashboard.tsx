@@ -2,7 +2,7 @@ import {useContext, useEffect, useState} from "react";
 import Button from "@components/button/Button";
 import {ClientContext} from "@contexts/ClientContext";
 import LabelledInput from "../../components/LabeledInput";
-import {ChildAccount} from "@models/child-account";
+import type {ChildAccountDto} from "@models/dto/child-account";
 import type {TransactionDto} from "@models/dto/transaction";
 import {Option} from "@models/option";
 import {AuthContext} from "@contexts/AuthContext";
@@ -34,7 +34,7 @@ function ProjectionResult({label, value, testId, tone}: ProjectionResultProps) {
 }
 
 type ChildDashboardProps = {
-	previewAccount?: ChildAccount;
+	previewAccount?: ChildAccountDto;
 };
 
 export default function ChildDashboard({previewAccount}: ChildDashboardProps = {}) {
@@ -49,7 +49,7 @@ export default function ChildDashboard({previewAccount}: ChildDashboardProps = {
     const [reportError, setReportError] = useState("");
     const [error, setError] = useState<string>("");
     const client = useContext(ClientContext) as unknown as IClient;
-    const childAccount = previewAccount ?? (user?.isChildAccount ? user as ChildAccount : null);
+    const childAccount = previewAccount ?? (user?.isChildAccount ? user as ChildAccountDto : null);
     const childId = childAccount?._id;
     const dailyEarnings = childAccount
         ? calculateDailyGrowth(childAccount.balance, childAccount.interest)

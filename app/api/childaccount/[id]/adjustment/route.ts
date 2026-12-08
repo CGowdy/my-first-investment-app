@@ -1,6 +1,7 @@
 import {Collection, findById, insertOne, updateOneById, withMongoTransaction} from "@server/database/mongodb";
-import {ChildAccount} from "@models/child-account";
-import {Transaction} from "@models/transaction";
+import type {ChildAccountRecord} from "@models/records/child-account";
+import type {TransactionRecord} from "@models/records/transaction";
+import {toChildAccountDto} from "@models/mappers/child-account";
 import {
     createBalanceAdjustment,
     parseBalanceAdjustmentInput,
@@ -37,7 +38,7 @@ export async function POST(req: Request, {params}: {params: Promise<{id: string}
         const {id} = await params;
 
         const result = await withMongoTransaction(async databaseSession => {
-            const child = (await findById<ChildAccount>(Collection.ChildAccounts, id, databaseSession))?.document;
+            const child = (await findById<ChildAccountRecord>(Collection.ChildAccounts, id, databaseSession))?.document;
             if (!child?._id || !canManageChild(session, child)) return {error: "NOT_FOUND" as const};
 
             const recordedAt = new Date();
@@ -53,14 +54,14 @@ export async function POST(req: Request, {params}: {params: Promise<{id: string}
             if (!decision.ok) return {error: decision.reason};
             const settledChild = await persistChildGrowth(child, growth, databaseSession);
 
-            const transactionResult = await insertOne<Transaction>(
+            const transactionResult = await insertOne<TransactionRecord>(
                 Collection.Transactions,
                 decision.transaction,
                 databaseSession,
             );
             if (!transactionResult?.insertedId) throw new Error("Failed to record adjustment");
 
-            const accountResult = await updateOneById<ChildAccount>(
+            const accountResult = await updateOneById<ChildAccountRecord>(
                 Collection.ChildAccounts,
                 id,
                 {balance: decision.balance},
@@ -83,8 +84,8 @@ export async function POST(req: Request, {params}: {params: Promise<{id: string}
                 : "Adjustment must be a non-zero finite number";
             return apiErrorResponse(400, code, message);
         }
-        return Response.json(result.child);
+        return Response.json(toChildAccountDto(result.child));
     } catch {
         return serverError("Unable to adjust balance");
     }
-}
+};

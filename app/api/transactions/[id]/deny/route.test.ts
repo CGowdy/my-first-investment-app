@@ -1,6 +1,6 @@
 /** @jest-environment node */
 
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {ApprovalStatus, type Transaction} from "@models/transaction";
 import {findById, findMany, updateOne} from "@server/database/mongodb";
 import {readSession} from "../../../../server/auth/session";
@@ -20,7 +20,7 @@ const mockedFindMany = jest.mocked(findMany);
 const mockedUpdateOne = jest.mocked(updateOne);
 
 const familyId = "guardian-1";
-const childOne: ChildAccount = {
+const childOne: ChildAccountRecord = {
     _id: "child-1",
     username: "child-one",
     displayName: "Child One",
@@ -29,7 +29,7 @@ const childOne: ChildAccount = {
     balanceLastUpdated: new Date("2026-01-01T00:00:00.000Z"),
     interest: 5,
 };
-const childTwo: ChildAccount = {...childOne, _id: "child-2", username: "child-two", displayName: "Child Two"};
+const childTwo: ChildAccountRecord = {...childOne, _id: "child-2", username: "child-two", displayName: "Child Two"};
 const deniedRequest: Transaction = {
     _id: "request-to-deny",
     childId: "child-1",

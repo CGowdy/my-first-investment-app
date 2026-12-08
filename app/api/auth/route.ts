@@ -1,10 +1,10 @@
 import dotenv from "dotenv";
 import {Collection, findById, findOne, withMongoTransaction} from "@server/database/mongodb";
-import {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
+import type {UserRecord} from "@models/records/user";
 import {parseLoginData, toAuthenticatedChildAccount, toAuthenticatedUser} from "./security";
 import {verifyPassword} from "../../server/auth/password";
 import {createSession, deleteSession, readSession} from "../../server/auth/session";
-import type {StoredUser} from "../../server/auth/types";
 import {settleChildGrowth} from "../../server/growth/settle-child-growth";
 import {apiErrorResponse, unauthenticatedError} from "../../server/http/api-response";
 import {readJsonBody} from "../../server/http/read-json";
@@ -19,7 +19,7 @@ export const POST = async (req: Request) => {
             return apiErrorResponse(400, "INVALID_LOGIN_REQUEST", "Invalid login request");
         }
 
-        const userFindResult = await findOne<StoredUser>(Collection.Users, {
+        const userFindResult = await findOne<UserRecord>(Collection.Users, {
             username: loginData.username,
         });
         const foundUser = userFindResult?.document;
@@ -37,7 +37,7 @@ export const POST = async (req: Request) => {
         }
 
         const childAccount = await withMongoTransaction(async databaseSession => {
-            const child = (await findOne<ChildAccount>(
+            const child = (await findOne<ChildAccountRecord>(
                 Collection.ChildAccounts,
                 {_id: {$oid: foundUser._id}},
                 databaseSession,
@@ -65,7 +65,7 @@ export const GET = async () => {
             return unauthenticatedError();
         }
 
-        const userResult = await findById<StoredUser>(Collection.Users, session.userId);
+        const userResult = await findById<UserRecord>(Collection.Users, session.userId);
         const user = userResult?.document;
         if (!user) {
             await deleteSession();
@@ -74,7 +74,7 @@ export const GET = async () => {
 
         if (session.role === "child") {
             const child = await withMongoTransaction(async databaseSession => {
-                const account = (await findById<ChildAccount>(
+                const account = (await findById<ChildAccountRecord>(
                     Collection.ChildAccounts,
                     session.userId,
                     databaseSession,

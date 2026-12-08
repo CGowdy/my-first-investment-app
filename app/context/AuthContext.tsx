@@ -1,14 +1,14 @@
 'use client'
 import React, {createContext, ReactNode, useContext, useEffect, useRef, useState} from "react";
 import {ClientContext} from "./ClientContext";
-import type {AuthenticatedAccount, GuardianRegistrationData, LoginData} from "@models/auth";
+import type {AuthenticatedAccount, LoginCommand, RegisterGuardianCommand} from "@models/auth";
 
 type RegistrationResult = {ok: true} | {ok: false; error: string};
 
 export const useAuth = () => useContext(AuthContext);
 export const AuthContext = createContext<{
-    login: (userData: LoginData) => Promise<boolean>;
-    register: (registration: GuardianRegistrationData) => Promise<RegistrationResult>;
+    login: (userData: LoginCommand) => Promise<boolean>;
+    register: (registration: RegisterGuardianCommand) => Promise<RegistrationResult>;
     logout: () => Promise<void>;
     user: AuthenticatedAccount | null;
 } | null>(null);
@@ -34,7 +34,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = React.memo(({children})
         };
     },[clientContext]);
 
-    const login = async (userData: LoginData) => {
+    const login = async (userData: LoginCommand) => {
         const operation = ++authOperation.current;
         const user = await clientContext.auth(userData);
         if (authOperation.current !== operation) return false;
@@ -49,7 +49,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = React.memo(({children})
         if (authOperation.current === operation) setUser(null);
     };
 
-    const register = async (registration: GuardianRegistrationData): Promise<RegistrationResult> => {
+    const register = async (registration: RegisterGuardianCommand): Promise<RegistrationResult> => {
         const operation = ++authOperation.current;
         try {
             const registeredUser = await clientContext.registerGuardian(registration);

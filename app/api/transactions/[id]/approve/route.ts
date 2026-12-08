@@ -1,5 +1,5 @@
 import {Collection, findById, updateOne, updateOneById, withMongoTransaction} from "@server/database/mongodb";
-import {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {toTransactionDtoList} from "@models/mappers/transaction";
 import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {canManageChild} from "../../../../server/auth/authorization";
@@ -25,7 +25,7 @@ export async function POST(_req: Request, {params}: {params: Promise<{id: string
             // Path id is the only client-supplied identifier; body is ignored.
             const transaction = (await findById<TransactionRecord>(Collection.Transactions, id, databaseSession))?.document;
             if (!transaction) return {error: "NOT_FOUND" as const};
-            const child = (await findById<ChildAccount>(Collection.ChildAccounts, transaction.childId, databaseSession))?.document;
+            const child = (await findById<ChildAccountRecord>(Collection.ChildAccounts, transaction.childId, databaseSession))?.document;
             if (!child || !canManageChild(session, child)) return {error: "NOT_FOUND" as const};
             const approvedAt = new Date();
             const growth = createGrowthAccrual(child, approvedAt, {checkpointIfZero: true});
@@ -45,7 +45,7 @@ export async function POST(_req: Request, {params}: {params: Promise<{id: string
             if (!transactionUpdate?.matchedCount) return {error: "INVALID_TRANSITION" as const};
 
             await persistChildGrowth(child, growth, databaseSession);
-            const accountUpdate = await updateOneById<ChildAccount>(
+            const accountUpdate = await updateOneById<ChildAccountRecord>(
                 Collection.ChildAccounts,
                 child._id!,
                 {balance: decision.balance},

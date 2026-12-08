@@ -34,6 +34,7 @@ describe("authentication boundary", () => {
             _id: "parent-id",
             username: "parent1",
             displayName: "Parent One",
+            isChildAccount: false,
         });
     });
 });

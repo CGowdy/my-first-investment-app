@@ -1,7 +1,7 @@
 /** @jest-environment node */
 
 import type {ClientSession} from "mongodb";
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {insertOneOrThrow, updateOneByIdOrThrow} from "@server/database/mongodb";
 import {settleChildGrowth} from "./settle-child-growth";
 
@@ -14,7 +14,7 @@ jest.mock("@server/database/mongodb", () => ({
 const mockedInsertOne = jest.mocked(insertOneOrThrow);
 const mockedUpdateOneById = jest.mocked(updateOneByIdOrThrow);
 const databaseSession = {} as ClientSession;
-const child: ChildAccount = {
+const child: ChildAccountRecord = {
     _id: "child-1",
     username: "kid",
     displayName: "Kid",

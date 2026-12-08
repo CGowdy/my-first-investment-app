@@ -1,18 +1,19 @@
-import type {ChildAccount} from "@models/child-account";
-import type {IUser} from "@models/user";
+import type {LoginCommand, RegisterGuardianCommand} from "@models/commands/auth";
+import type {ChildAccountDto} from "@models/dto/child-account";
+import type {GuardianAccountDto} from "@models/dto/guardian-account";
 
 export type {ApiError, ApiErrorBody} from "@models/api-error";
 export {isApiError} from "@models/api-error";
 
-export interface LoginData {
-    username: string;
-    password: string;
-}
+export type {LoginCommand, RegisterGuardianCommand};
+export type {ChildAccountDto, GuardianAccountDto};
 
-export interface GuardianRegistrationData extends LoginData {
-    displayName: string;
-}
+/** @deprecated Prefer LoginCommand. */
+export type LoginData = LoginCommand;
 
-export type AuthenticatedUser = IUser;
-export type AuthenticatedChildAccount = ChildAccount;
+/** @deprecated Prefer RegisterGuardianCommand. */
+export type GuardianRegistrationData = RegisterGuardianCommand;
+
+export type AuthenticatedUser = GuardianAccountDto;
+export type AuthenticatedChildAccount = ChildAccountDto;
 export type AuthenticatedAccount = AuthenticatedUser | AuthenticatedChildAccount;

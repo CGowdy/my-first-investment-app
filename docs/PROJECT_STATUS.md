@@ -29,7 +29,7 @@ Last reviewed: 2026-12-08
 | --- | --- | --- |
 | `npm run lint` | Passing | ESLint 9 with the Next.js 16 flat configuration and zero warnings. |
 | `npm run typecheck` | Passing | Next route generation and TypeScript complete successfully. |
-| `npm run test:unit` | Passing | 38 suites and 195 deterministic tests pass. |
+| `npm run test:unit` | Passing | 40 suites and 200 deterministic tests pass. |
 | `npm run build` | Passing | Next.js production build completes successfully. |
 | `npm run test:e2e` | Passing | Mock-backed Chromium, Firefox, and WebKit projects reuse the same specs (44 per engine) on a Playwright-managed local server. |
 | `npm audit` | Failing | Production audit reports Next.js, sharp, and source-map-js advisories; unrelated to the multi-browser Playwright gate. |
@@ -45,7 +45,7 @@ Last reviewed: 2026-12-08
 
 ## Highest-priority stabilization work
 
-1. Extend command / record / DTO separation beyond the purchase-request slice (child-account and auth surfaces still share record-shaped types with the browser).
+1. Retire transitional model aliases and align remaining read models (reports and similar) with the command / record / DTO folders.
 2. Optionally add mobile Playwright projects (`mobile-chrome`, `mobile-safari`) to a scheduled or opt-in gate after desktop multi-browser stays green.
 
 ## Product/engineering observations
@@ -61,6 +61,7 @@ Last reviewed: 2026-12-08
 - Purchase-request approval and denial responses refresh the guardian's family-wide pending queue, so acting on one child's request cannot hide a sibling's requests until the next login.
 - Purchase-request creation and denial use shared domain decisions for mock and Mongo paths. Creation ignores browser-supplied balance fields; denial records the guardian and time without writing ledger balances.
 - Purchase-request browser traffic uses intent **commands** (`CreatePurchaseRequestCommand`, `DecidePurchaseRequestCommand`) and **TransactionDto** responses; persisted ledger rows are `TransactionRecord`. Mock and Mongo clients share that `IClient` surface. See `docs/adr/0014-commands-records-dtos.md`.
+- Child-account and auth traffic use the same separation: login/registration and child mutations are commands; `UserRecord` / `ChildAccountRecord` persist login and child projections; HTTP/`IClient` reads use branded `GuardianAccountDto` / `ChildAccountDto` (credential fields omitted on the wire). Balance adjustments are `AdjustChildBalanceCommand` / `SetChildBalanceCommand`. See `docs/adr/0016-child-account-auth-commands-records-dtos.md`. Portfolio mock still stores fictional users in tab `sessionStorage` (ADR 0008).
 - Parent balance adjustments use one shared domain decision for mock and Mongo paths and atomically write the audited ledger entry with the resulting child balance. The API now identifies the adjusted child explicitly in its route.
 - Child provisioning rejects duplicate usernames and atomically creates the child profile, login identity, and audited opening-balance entry.
 - Child profile editing checks guardian ownership, settles pending growth under the previous interest rate, preserves an omitted password, hashes replacements server-side, and atomically keeps the login identity and child profile in sync. Balance edits derive an audited adjustment from the authoritative settled balance rather than directly overwriting it or trusting a stale browser-side delta.

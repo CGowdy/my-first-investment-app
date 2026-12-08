@@ -1,5 +1,5 @@
 import MockClient, {mockChildren, mockRequests, mockUsers} from "./mockClient";
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {ApprovalStatus} from "@models/transaction";
 
 jest.mock("bcryptjs", () => ({
@@ -103,7 +103,7 @@ describe("MockClient child profile updates", () => {
         const initialTransactionCount = mockRequests.length;
 
         try {
-            const updated = await client.setBalance("123", 1200);
+            const updated = await client.setBalance({childId: "123", targetBalance: 1200});
 
             expect(updated.balance).toBe(1200);
             expect(mockRequests.at(-1)).toMatchObject({
@@ -224,7 +224,7 @@ describe("MockClient growth accrual", () => {
         const initialChildCount = mockChildren.length;
         const initialTransactionCount = mockRequests.length;
         const checkpoint = new Date("2025-01-01T12:00:00.000Z");
-        const account: ChildAccount = {
+        const account: ChildAccountRecord = {
             _id: "rejected-growth-child",
             username: "rejected-growth-child",
             displayName: "Rejected Growth Child",
@@ -237,7 +237,7 @@ describe("MockClient growth accrual", () => {
         mockChildren.push(account);
 
         try {
-            await expect(client.adjustBalance(account._id!, -20)).rejects.toThrow(
+            await expect(client.adjustBalance({childId: account._id!, amount: -20})).rejects.toThrow(
                 "Adjustment cannot make the balance negative",
             );
             expect(account.balanceLastUpdated).toBe(checkpoint);

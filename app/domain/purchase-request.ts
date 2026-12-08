@@ -1,4 +1,4 @@
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {createLedgerBalances} from "./ledger-entry";
 
@@ -73,7 +73,7 @@ export function createPurchaseRequest(command: PurchaseRequestCommand): Transact
 
 export function approvePurchaseRequest(
     request: TransactionRecord,
-    child: ChildAccount,
+    child: ChildAccountRecord,
     guardianId: string,
     approvedAt: Date,
 ): ApprovalDecision {
