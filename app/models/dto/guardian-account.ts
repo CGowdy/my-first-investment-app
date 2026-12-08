@@ -1,4 +1,5 @@
-declare const guardianAccountDtoBrand: unique symbol;
+/** Runtime + type brand so a password-bearing `UserRecord` is not assignable to this DTO. */
+export const guardianAccountDtoBrandKey: unique symbol = Symbol("GuardianAccountDto");
 
 /**
  * Browser-facing guardian (adult) account payload after auth or session restore.
@@ -6,12 +7,9 @@ declare const guardianAccountDtoBrand: unique symbol;
  * The brand is a symbol key and is omitted by `JSON.stringify` / `Response.json`.
  */
 export type GuardianAccountDto = {
-    readonly [guardianAccountDtoBrand]: "GuardianAccountDto";
+    readonly [guardianAccountDtoBrandKey]: "GuardianAccountDto";
     _id?: string;
     username: string;
     displayName: string;
     isChildAccount?: boolean;
 };
-
-/** Shared brand token for constructing DTOs by copy in the auth mapper. */
-export const guardianAccountDtoBrandKey: typeof guardianAccountDtoBrand = guardianAccountDtoBrand;

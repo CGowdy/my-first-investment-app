@@ -1,4 +1,5 @@
-declare const childAccountDtoBrand: unique symbol;
+/** Runtime + type brand so persisted child records are not assignable to this DTO. */
+export const childAccountDtoBrandKey: unique symbol = Symbol("ChildAccountDto");
 
 /**
  * Browser-facing child-account payload.
@@ -9,7 +10,7 @@ declare const childAccountDtoBrand: unique symbol;
  * the contract the browser may read. Never includes password material.
  */
 export type ChildAccountDto = {
-    readonly [childAccountDtoBrand]: "ChildAccountDto";
+    readonly [childAccountDtoBrandKey]: "ChildAccountDto";
     _id?: string;
     username: string;
     displayName: string;
@@ -19,6 +20,3 @@ export type ChildAccountDto = {
     balanceLastUpdated: Date;
     interest: number;
 };
-
-/** Shared brand token for constructing DTOs by copy in the child-account mapper. */
-export const childAccountDtoBrandKey: typeof childAccountDtoBrand = childAccountDtoBrand;

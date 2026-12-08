@@ -29,7 +29,7 @@ Last reviewed: 2026-12-08
 | --- | --- | --- |
 | `npm run lint` | Passing | ESLint 9 with the Next.js 16 flat configuration and zero warnings. |
 | `npm run typecheck` | Passing | Next route generation and TypeScript complete successfully. |
-| `npm run test:unit` | Passing | 40 suites and 200 deterministic tests pass. |
+| `npm run test:unit` | Passing | 40 suites and 206 deterministic tests pass. |
 | `npm run build` | Passing | Next.js production build completes successfully. |
 | `npm run test:e2e` | Passing | Mock-backed Chromium, Firefox, and WebKit projects reuse the same specs (44 per engine) on a Playwright-managed local server. |
 | `npm audit` | Failing | Production audit reports Next.js, sharp, and source-map-js advisories; unrelated to the multi-browser Playwright gate. |

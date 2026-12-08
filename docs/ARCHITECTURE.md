@@ -48,13 +48,8 @@ The public portfolio deployment deliberately selects `MockClient`. Its fictional
 | Server services | `app/server` | Server-only application orchestration, authentication, and persistence adapters |
 | Data adapter | `app/server/database/mongodb.ts` | Server-only MongoDB driver access and legacy response-shape compatibility |
 | Domain rules | `app/domain` | Framework-independent decisions such as request approval and resulting balance changes |
-<<<<<<< HEAD
-| Domain-shaped types | `app/models` | Split into application **commands**, persisted **records**, and browser **DTOs** (purchase-request slice first; see `docs/adr/0014-commands-records-dtos.md`) |
-| Browser flows | `tests/e2e` | Mock Chromium/Firefox/WebKit PR gate (ADR 0015) plus reserved-fixture live-Mongo Playwright (`mongo-chromium`, see ADR 0012) |
-=======
 | Domain-shaped types | `app/models` | Split into application **commands**, persisted **records**, and browser **DTOs** for purchase-request, child-account, and auth surfaces (see `docs/adr/0014-commands-records-dtos.md`, `docs/adr/0016-child-account-auth-commands-records-dtos.md`) |
-| Browser flows | `tests/e2e` | Mock Chromium PR gate plus reserved-fixture live-Mongo Playwright (`mongo-chromium`, see ADR 0012) |
->>>>>>> 5261bbe (Separate child-account and auth commands, records, and DTOs)
+| Browser flows | `tests/e2e` | Mock Chromium/Firefox/WebKit PR gate (ADR 0015) plus reserved-fixture live-Mongo Playwright (`mongo-chromium`, see ADR 0012) |
 
 ## Main architectural risks
 
