@@ -4,6 +4,7 @@ import {
     approvePurchaseRequest,
     createPurchaseRequest,
     denyPurchaseRequest,
+    parsePurchaseRequestBody,
 } from "./purchase-request";
 
 const child: ChildAccount = {
@@ -25,6 +26,28 @@ const request: Transaction = {
 };
 const approvedAt = new Date("2026-01-02T00:00:00.000Z");
 const deniedAt = new Date("2026-01-03T00:00:00.000Z");
+
+describe("parsePurchaseRequestBody", () => {
+    it("keeps amount and reason and ignores browser authority fields", () => {
+        expect(parsePurchaseRequestBody({
+            amount: 10,
+            reason: "Art supplies",
+            actorId: "attacker",
+            originalBalance: 999,
+        })).toEqual({amount: 10, reason: "Art supplies"});
+    });
+
+    it.each([
+        null,
+        [],
+        {},
+        {amount: "10", reason: "Nope"},
+        {amount: 10},
+        {reason: "Nope"},
+    ])("rejects invalid request body %p", value => {
+        expect(parsePurchaseRequestBody(value)).toBeNull();
+    });
+});
 
 describe("createPurchaseRequest", () => {
     it("builds a pending proposal without ledger before/after balances", () => {

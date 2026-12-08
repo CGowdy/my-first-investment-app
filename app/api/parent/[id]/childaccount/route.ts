@@ -3,6 +3,7 @@ import {Collection, findMany, withMongoTransaction} from "@server/database/mongo
 import {canManageFamily} from "../../../../server/auth/authorization";
 import {readSession} from "../../../../server/auth/session";
 import {settleChildGrowth} from "../../../../server/growth/settle-child-growth";
+import {forbiddenError, serverError, unauthenticatedError} from "../../../../server/http/api-response";
 
 export const revalidate = 0;
 
@@ -10,12 +11,12 @@ export const GET = async (_req: Request, {params}: {params: Promise<{id: string}
     try {
         const session = await readSession();
         if (!session) {
-            return Response.json({error: {code: "UNAUTHENTICATED", message: "Authentication required"}}, {status: 401});
+            return unauthenticatedError();
         }
 
         const {id} = await params;
         if (!canManageFamily(session, id)) {
-            return Response.json({error: {code: "FORBIDDEN", message: "Access denied"}}, {status: 403});
+            return forbiddenError();
         }
 
         const children = await withMongoTransaction(async databaseSession => {
@@ -33,6 +34,6 @@ export const GET = async (_req: Request, {params}: {params: Promise<{id: string}
         });
         return Response.json(children);
     } catch {
-        return Response.json({error: {code: "SERVER_ERROR", message: "Unable to load child accounts"}}, {status: 500});
+        return serverError("Unable to load child accounts");
     }
 };

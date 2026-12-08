@@ -7,11 +7,17 @@ import {approvePurchaseRequest} from "../../../../domain/purchase-request";
 import {createGrowthAccrual} from "../../../../domain/growth-accrual";
 import {persistChildGrowth} from "../../../../server/growth/settle-child-growth";
 import {findPendingFamilyRequests} from "../../../../server/requests/find-pending-family-requests";
+import {
+    conflictError,
+    notFoundError,
+    serverError,
+    unauthenticatedError,
+} from "../../../../server/http/api-response";
 
 export async function POST(_req: Request, {params}: {params: Promise<{id: string}>}) {
     try {
         const session = await readSession();
-        if (!session) return Response.json({error: {code: "UNAUTHENTICATED", message: "Authentication required"}}, {status: 401});
+        if (!session) return unauthenticatedError();
 
         const {id} = await params;
         const result = await withMongoTransaction(async databaseSession => {
@@ -50,15 +56,15 @@ export async function POST(_req: Request, {params}: {params: Promise<{id: string
 
         if ("error" in result) {
             if (result.error === "NOT_FOUND") {
-                return Response.json({error: {code: "NOT_FOUND", message: "Request not found"}}, {status: 404});
+                return notFoundError("Request not found");
             }
             if (result.error === "INSUFFICIENT_BALANCE") {
-                return Response.json({error: {code: "INSUFFICIENT_BALANCE", message: "Request exceeds the available balance"}}, {status: 409});
+                return conflictError("INSUFFICIENT_BALANCE", "Request exceeds the available balance");
             }
-            return Response.json({error: {code: "INVALID_TRANSITION", message: "Request is no longer pending"}}, {status: 409});
+            return conflictError("INVALID_TRANSITION", "Request is no longer pending");
         }
         return Response.json(result.pending);
     } catch {
-        return Response.json({error: {code: "SERVER_ERROR", message: "Unable to approve request"}}, {status: 500});
+        return serverError("Unable to approve request");
     }
 }

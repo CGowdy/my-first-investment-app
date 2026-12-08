@@ -28,7 +28,12 @@ describe("approval client behavior", () => {
     it("throws when the Mongo API rejects approval", async () => {
         global.fetch = jest.fn().mockResolvedValue({
             ok: false,
-            json: async () => ({error: {message: "Request exceeds the available balance"}}),
+            json: async () => ({
+                error: {
+                    code: "INSUFFICIENT_BALANCE",
+                    message: "Request exceeds the available balance",
+                },
+            }),
         } as Response);
 
         await expect(new MongoDbClient().approveRequest(pendingRequest()))

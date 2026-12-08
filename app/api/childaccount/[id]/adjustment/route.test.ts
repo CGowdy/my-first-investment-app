@@ -149,4 +149,34 @@ describe("balance adjustment route", () => {
         expect(mockedUpdateOneById).not.toHaveBeenCalled();
         expect(mockedPersistChildGrowth).not.toHaveBeenCalled();
     });
+
+    it("rejects invalid JSON with the shared error envelope", async () => {
+        const response = await POST(new Request("http://localhost/api/childaccount/id/adjustment", {
+            method: "POST",
+            body: "{not-json",
+            headers: {"Content-Type": "application/json"},
+        }), routeParams);
+
+        expect(response.status).toBe(400);
+        await expect(response.json()).resolves.toEqual({
+            error: {
+                code: "INVALID_ADJUSTMENT",
+                message: "Provide an adjustment amount or target balance",
+            },
+        });
+        expect(mockedWithMongoTransaction).not.toHaveBeenCalled();
+    });
+
+    it("rejects a negative target balance with INVALID_BALANCE", async () => {
+        const response = await POST(targetBalanceRequest(-1), routeParams);
+
+        expect(response.status).toBe(400);
+        await expect(response.json()).resolves.toEqual({
+            error: {
+                code: "INVALID_BALANCE",
+                message: "Balance must be a non-negative number",
+            },
+        });
+        expect(mockedWithMongoTransaction).not.toHaveBeenCalled();
+    });
 });

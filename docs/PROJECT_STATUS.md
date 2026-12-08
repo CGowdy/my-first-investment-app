@@ -29,7 +29,7 @@ Last reviewed: 2026-12-08
 | --- | --- | --- |
 | `npm run lint` | Passing | ESLint 9 with the Next.js 16 flat configuration and zero warnings. |
 | `npm run typecheck` | Passing | Next route generation and TypeScript complete successfully. |
-| `npm run test:unit` | Passing | 34 suites and 158 deterministic tests pass. |
+| `npm run test:unit` | Passing | 37 suites and 192 deterministic tests pass. |
 | `npm run build` | Passing | Next.js production build completes successfully. |
 | `npm run test:e2e` | Passing | 44 mock-backed Chromium tests pass using a Playwright-managed local server. |
 | `npm audit` | Passing | No known dependency vulnerabilities. |
@@ -45,9 +45,8 @@ Last reviewed: 2026-12-08
 
 ## Highest-priority stabilization work
 
-1. Finish validating API inputs and define a shared error-response contract.
-2. Separate application commands and persisted records from browser-facing DTOs.
-3. Add Firefox/WebKit coverage after the core product flows stabilize.
+1. Separate application commands and persisted records from browser-facing DTOs.
+2. Add Firefox/WebKit coverage after the core product flows stabilize.
 
 ## Product/engineering observations
 
@@ -56,6 +55,7 @@ Last reviewed: 2026-12-08
 - Account creation temporarily accepts any non-empty password for prototype testing; the shared policy is explicitly marked for replacement before public launch.
 - Mock and Mongo-backed development can provide documented `test-adult` and `test-child` manual-test fixtures without using real family credentials.
 - Data-bearing routes enforce guardian-family or child-self authorization on the server. Client-supplied IDs and transaction status fields are not treated as authority.
+- Application API failures share one `{error: {code, message}}` envelope. Route handlers read JSON safely and validate bodies through shared parsers before domain commands run; mock and Mongo clients surface the same human messages. See `docs/adr/0013-shared-api-error-and-validation-contract.md`.
 - Generic transaction deletion is disabled; Mongo integration setup owns fixture cleanup directly.
 - Purchase-request approval uses one shared domain decision for mock and Mongo paths, records the approving guardian and time, conditionally transitions a pending request, and updates its before/after ledger values and child balance in one MongoDB transaction. The browser no longer receives a generic balance-overwrite operation.
 - Purchase-request approval and denial responses refresh the guardian's family-wide pending queue, so acting on one child's request cannot hide a sibling's requests until the next login.

@@ -22,6 +22,28 @@ export type PurchaseRequestCommand = {
     requestedAt: Date;
 };
 
+export type PurchaseRequestBody = {
+    amount: number;
+    reason: string;
+};
+
+/**
+ * Extract amount and reason from an untrusted request body. Path/session fields
+ * supply child and actor identity; browser-supplied ids and balances are ignored.
+ */
+export function parsePurchaseRequestBody(value: unknown): PurchaseRequestBody | null {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        return null;
+    }
+
+    const body = value as Record<string, unknown>;
+    if (typeof body.amount !== "number" || typeof body.reason !== "string") {
+        return null;
+    }
+
+    return {amount: body.amount, reason: body.reason};
+}
+
 /**
  * Pending purchase requests are proposals. They must not carry ledger before/after
  * balances; those are recorded only when a guardian approves and the balance changes.
