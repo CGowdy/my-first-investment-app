@@ -1,8 +1,8 @@
-import {ApprovalStatus, type Transaction} from "@models/transaction";
+import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import MockClient, {mockChildren, mockRequests} from "./mockClient";
 import MongoDbClient from "./mongoDbClient";
 
-const pendingRequest = (overrides: Partial<Transaction> = {}): Transaction => ({
+const pendingRequest = (overrides: Partial<TransactionRecord> = {}): TransactionRecord => ({
     _id: "request-test",
     amount: 10,
     childId: "2",
@@ -36,16 +36,16 @@ describe("approval client behavior", () => {
             }),
         } as Response);
 
-        await expect(new MongoDbClient().approveRequest(pendingRequest()))
+        await expect(new MongoDbClient().approveRequest({requestId: "request-test"}))
             .rejects.toThrow("Request exceeds the available balance");
     });
 
-    it("uses the stored mock request rather than caller-supplied financial fields", async () => {
+    it("approves by request id and ignores any caller-supplied financial fields", async () => {
         const client = new MockClient();
         await client.auth({username: "parent1", password: "pass123"});
         mockRequests.push(pendingRequest());
 
-        await client.approveRequest(pendingRequest({amount: 200, childId: "123"}));
+        await client.approveRequest({requestId: "request-test"});
 
         expect(mockChildren.find(child => child._id === "2")?.balance).toBe(240);
         expect(mockRequests.find(request => request._id === "request-test")).toMatchObject({
@@ -64,7 +64,7 @@ describe("approval client behavior", () => {
         child.balance = 5;
         mockRequests.push(pendingRequest());
 
-        await expect(client.approveRequest(pendingRequest())).rejects.toThrow("INSUFFICIENT_BALANCE");
+        await expect(client.approveRequest({requestId: "request-test"})).rejects.toThrow("INSUFFICIENT_BALANCE");
 
         expect(child.balance).toBe(5);
         expect(mockRequests.find(request => request._id === "request-test")?.approved).toBe(ApprovalStatus.Pending);

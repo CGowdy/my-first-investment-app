@@ -1,5 +1,5 @@
 import type {ChildAccount} from "@models/child-account";
-import {ApprovalStatus, type Transaction} from "@models/transaction";
+import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {
     approvePurchaseRequest,
     createPurchaseRequest,
@@ -16,7 +16,7 @@ const child: ChildAccount = {
     balanceLastUpdated: new Date("2026-01-01T00:00:00.000Z"),
     interest: 5,
 };
-const request: Transaction = {
+const request: TransactionRecord = {
     _id: "request-1",
     amount: 10,
     childId: "child-1",

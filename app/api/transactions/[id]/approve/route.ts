@@ -1,6 +1,7 @@
 import {Collection, findById, updateOne, updateOneById, withMongoTransaction} from "@server/database/mongodb";
 import {ChildAccount} from "@models/child-account";
-import {ApprovalStatus, Transaction} from "@models/transaction";
+import {toTransactionDtoList} from "@models/mappers/transaction";
+import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {canManageChild} from "../../../../server/auth/authorization";
 import {readSession} from "../../../../server/auth/session";
 import {approvePurchaseRequest} from "../../../../domain/purchase-request";
@@ -21,7 +22,8 @@ export async function POST(_req: Request, {params}: {params: Promise<{id: string
 
         const {id} = await params;
         const result = await withMongoTransaction(async databaseSession => {
-            const transaction = (await findById<Transaction>(Collection.Transactions, id, databaseSession))?.document;
+            // Path id is the only client-supplied identifier; body is ignored.
+            const transaction = (await findById<TransactionRecord>(Collection.Transactions, id, databaseSession))?.document;
             if (!transaction) return {error: "NOT_FOUND" as const};
             const child = (await findById<ChildAccount>(Collection.ChildAccounts, transaction.childId, databaseSession))?.document;
             if (!child || !canManageChild(session, child)) return {error: "NOT_FOUND" as const};
@@ -30,7 +32,7 @@ export async function POST(_req: Request, {params}: {params: Promise<{id: string
             const decision = approvePurchaseRequest(transaction, growth.account, session.userId, approvedAt);
             if (!decision.ok) return {error: decision.reason};
 
-            const transactionUpdate = await updateOne<Transaction>(Collection.Transactions, {
+            const transactionUpdate = await updateOne<TransactionRecord>(Collection.Transactions, {
                 _id: {$oid: id},
                 approved: ApprovalStatus.Pending,
             }, {
@@ -63,7 +65,7 @@ export async function POST(_req: Request, {params}: {params: Promise<{id: string
             }
             return conflictError("INVALID_TRANSITION", "Request is no longer pending");
         }
-        return Response.json(result.pending);
+        return Response.json(toTransactionDtoList(result.pending));
     } catch {
         return serverError("Unable to approve request");
     }

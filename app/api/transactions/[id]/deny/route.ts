@@ -1,6 +1,7 @@
 import {Collection, findById, updateOne} from "@server/database/mongodb";
 import {ChildAccount} from "@models/child-account";
-import {ApprovalStatus, Transaction} from "@models/transaction";
+import {toTransactionDtoList} from "@models/mappers/transaction";
+import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {denyPurchaseRequest} from "../../../../domain/purchase-request";
 import {canManageChild} from "../../../../server/auth/authorization";
 import {readSession} from "../../../../server/auth/session";
@@ -17,8 +18,9 @@ export async function POST(_req: Request, {params}: {params: Promise<{id: string
         const session = await readSession();
         if (!session) return unauthenticatedError();
 
+        // Path id is the only client-supplied identifier; body is ignored.
         const {id} = await params;
-        const transaction = (await findById<Transaction>(Collection.Transactions, id))?.document;
+        const transaction = (await findById<TransactionRecord>(Collection.Transactions, id))?.document;
         if (!transaction) return notFoundError("Request not found");
         const child = (await findById<ChildAccount>(Collection.ChildAccounts, transaction.childId))?.document;
         if (!child || !canManageChild(session, child)) {
@@ -31,7 +33,7 @@ export async function POST(_req: Request, {params}: {params: Promise<{id: string
             return conflictError("INVALID_TRANSITION", "Only pending requests can be denied");
         }
 
-        const updateResult = await updateOne<Transaction>(Collection.Transactions, {
+        const updateResult = await updateOne<TransactionRecord>(Collection.Transactions, {
             _id: {$oid: id},
             approved: ApprovalStatus.Pending,
         }, {
@@ -43,7 +45,7 @@ export async function POST(_req: Request, {params}: {params: Promise<{id: string
             return conflictError("INVALID_TRANSITION", "Request is no longer pending");
         }
 
-        return Response.json(await findPendingFamilyRequests(session.familyId));
+        return Response.json(toTransactionDtoList(await findPendingFamilyRequests(session.familyId)));
     } catch {
         return serverError("Unable to deny request");
     }

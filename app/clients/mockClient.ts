@@ -1,10 +1,16 @@
 import IClient from '@models/client';
 import type {AuthenticatedAccount, GuardianRegistrationData, LoginData} from "@models/auth";
-import {ChildAccount, CreateChildAccountInput} from "@models/child-account";
-import type {UpdateChildAccountInput} from "@models/child-account-profile";
+import type {CreateChildAccountCommand, UpdateChildAccountCommand} from "@models/commands/child-account";
+import type {
+    CreatePurchaseRequestCommand,
+    DecidePurchaseRequestCommand,
+} from "@models/commands/purchase-request";
+import type {TransactionDto} from "@models/dto/transaction";
+import {ChildAccount} from "@models/child-account";
 import type {ChildReport} from "@models/child-report";
+import {toTransactionDtoList} from "@models/mappers/transaction";
 import {IUser} from "@models/user";
-import {ApprovalStatus, Transaction} from "@models/transaction";
+import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {Option} from "@models/option";
 import {guid} from '../helper-functions';
 import {compare, hash} from "bcryptjs";
@@ -28,7 +34,7 @@ const demoSessionStorageKey = "my-first-investment-demo-session-v2";
 type MockState = {
     users: MockUser[];
     children: ChildAccount[];
-    requests: Transaction[];
+    requests: TransactionRecord[];
 };
 
 function openingLedgerEntry(
@@ -38,7 +44,7 @@ function openingLedgerEntry(
     familyId: string,
     date: Date,
     reason = "Account Creation - Initial balance",
-): Transaction {
+): TransactionRecord {
     return {
         _id: id,
         childId,
@@ -112,7 +118,7 @@ const initialState = loadStoredState() ?? createInitialState();
 
 export const mockChildren: ChildAccount[] = initialState.children;
 export const mockUsers: MockUser[] = initialState.users;
-export const mockRequests: Transaction[] = initialState.requests;
+export const mockRequests: TransactionRecord[] = initialState.requests;
 
 function persistMockState(): void {
     try {
@@ -218,7 +224,7 @@ export default class MockClient implements IClient {
     }
 
     //Child CRUD
-    async addChildUser(childData: CreateChildAccountInput): Promise<ChildAccount| null> {
+    async addChildUser(childData: CreateChildAccountCommand): Promise<ChildAccount| null> {
         if (!this.session?._id || this.session.isChildAccount) throw new Error("Guardian access required");
         const requestData = parseCreateChildAccount(childData);
         if (!requestData) throw new Error("Invalid child account");
@@ -243,7 +249,7 @@ export default class MockClient implements IClient {
         return records.childAccount;
     }
 
-    async updateChildAccount(childId: string, childData: UpdateChildAccountInput): Promise<ChildAccount> {
+    async updateChildAccount(childId: string, childData: UpdateChildAccountCommand): Promise<ChildAccount> {
         const child = mockChildren.find(candidate => candidate._id === childId);
         if (!child || !this.session?._id || this.session.isChildAccount || child.parentId !== this.session._id) {
             throw new Error("Child account not found");
@@ -282,44 +288,50 @@ export default class MockClient implements IClient {
         return Promise.resolve();
     }
 
-    //Transaction CRUD
-    getPendingRequestsForChild(userId: string, options?: Option): Promise<Transaction[]> {
+    // Purchase-request commands → persisted records → browser DTOs
+    getPendingRequestsForChild(userId: string, options?: Option): Promise<TransactionDto[]> {
         return new Promise((resolve, reject) => {
             if (options?.error) reject(new Error(options.error));
             const child = mockChildren.find(child => child._id === userId);
             if (!child) reject(new Error(`User with id ${userId} not found`));
-            if (child) resolve(mockRequests.filter(request => request.childId === child._id && request.approved === ApprovalStatus.Pending))
+            if (child) {
+                resolve(toTransactionDtoList(mockRequests.filter(
+                    request => request.childId === child._id && request.approved === ApprovalStatus.Pending,
+                )));
+            }
         });
     }
 
-    getPendingRequestsForParent(parentUserId: string, options?: Option): Promise<Transaction[]> {
+    getPendingRequestsForParent(parentUserId: string, options?: Option): Promise<TransactionDto[]> {
         return new Promise((resolve, reject) => {
             if (options?.error) reject(new Error(options.error));
             const parent = mockUsers.find(user => user._id === parentUserId);
             if (!parent) reject(new Error(`User with id ${parentUserId} not found`));
-            resolve(mockRequests.filter(request => mockChildren.filter(child => child.parentId === parentUserId).map(child => child._id).includes(request.childId)  && request.approved === ApprovalStatus.Pending));
+            resolve(toTransactionDtoList(mockRequests.filter(request =>
+                mockChildren.filter(child => child.parentId === parentUserId).map(child => child._id).includes(request.childId)
+                && request.approved === ApprovalStatus.Pending)));
         });
     }
 
-	sendRequest(newRequest: Transaction, options?: Option): Promise<Transaction[]> {
-		return new Promise((resolve, reject) => {
-			if (options?.error) {
+    sendRequest(command: CreatePurchaseRequestCommand, options?: Option): Promise<TransactionDto[]> {
+        return new Promise((resolve, reject) => {
+            if (options?.error) {
                 reject(new Error(options.error));
                 return;
             }
-			const child = mockChildren.find(candidate => candidate._id === newRequest.childId);
-			const canSubmit = child && this.session?._id && (
-				(this.session.isChildAccount && this.session._id === child._id)
-				|| (!this.session.isChildAccount && this.session._id === child.parentId)
-			);
-			if (!child || !canSubmit || !this.session?._id) {
-				reject(new Error('Child not found'));
+            const child = mockChildren.find(candidate => candidate._id === command.childId);
+            const canSubmit = child && this.session?._id && (
+                (this.session.isChildAccount && this.session._id === child._id)
+                || (!this.session.isChildAccount && this.session._id === child.parentId)
+            );
+            if (!child || !canSubmit || !this.session?._id) {
+                reject(new Error('Child not found'));
                 return;
             }
 
             const request = createPurchaseRequest({
-                amount: newRequest.amount,
-                reason: newRequest.reason,
+                amount: command.amount,
+                reason: command.reason,
                 childId: child._id!,
                 actorId: this.session._id,
                 requestedAt: new Date(),
@@ -331,18 +343,18 @@ export default class MockClient implements IClient {
 
             mockRequests.push({...request, _id: guid()});
             persistMockState();
-            resolve(mockRequests.filter(candidate => candidate.childId === child._id && candidate.approved === ApprovalStatus.Pending));
+            resolve(toTransactionDtoList(mockRequests.filter(
+                candidate => candidate.childId === child._id && candidate.approved === ApprovalStatus.Pending,
+            )));
         });
     }
 
-    approveRequest(transaction: Transaction, options?: Option): Promise<Transaction[]> {
+    approveRequest(command: DecidePurchaseRequestCommand, options?: Option): Promise<TransactionDto[]> {
         return new Promise((resolve, reject) => {
             if (options?.error) reject(new Error(options.error));
-            //Find the transaction in the mockRequests array
-            const transactionIndex = mockRequests.findIndex(request => request._id === transaction._id);
-            //If it's not found, reject
+            const transactionIndex = mockRequests.findIndex(request => request._id === command.requestId);
             if (transactionIndex === -1) {
-                reject(new Error(`Transaction with id ${transaction._id} not found`));
+                reject(new Error(`Transaction with id ${command.requestId} not found`));
                 return;
             }
             const transactionToApprove = mockRequests[transactionIndex];
@@ -362,21 +374,21 @@ export default class MockClient implements IClient {
             Object.assign(transactionToApprove, decision.transaction);
             child.balance = decision.balance;
             persistMockState();
-            //Return the updated mockRequests array
-            const parentId = mockChildren.find(child => child._id === transaction.childId)?.parentId;
-            resolve(mockRequests.filter(request => mockChildren.filter(child => child.parentId === parentId).map(child => child._id).includes(request.childId) && request.approved === ApprovalStatus.Pending));
+            resolve(toTransactionDtoList(mockRequests.filter(request =>
+                mockChildren.some(candidate => candidate.parentId === child.parentId && candidate._id === request.childId)
+                && request.approved === ApprovalStatus.Pending)));
         });
     }
 
-    rejectRequest(transaction: Transaction, options?: Option): Promise<Transaction[]> {
+    rejectRequest(command: DecidePurchaseRequestCommand, options?: Option): Promise<TransactionDto[]> {
         return new Promise((resolve, reject) => {
             if (options?.error) {
                 reject(new Error(options.error));
                 return;
             }
-            const transactionIndex = mockRequests.findIndex(request => request._id === transaction._id);
+            const transactionIndex = mockRequests.findIndex(request => request._id === command.requestId);
             if (transactionIndex === -1) {
-                reject(new Error(`Transaction with id ${transaction._id} not found`));
+                reject(new Error(`Transaction with id ${command.requestId} not found`));
                 return;
             }
             const transactionToReject = mockRequests[transactionIndex];
@@ -394,9 +406,9 @@ export default class MockClient implements IClient {
 
             mockRequests[transactionIndex] = {_id: transactionToReject._id, ...decision.transaction};
             persistMockState();
-            resolve(mockRequests.filter(request =>
+            resolve(toTransactionDtoList(mockRequests.filter(request =>
                 mockChildren.some(candidate => candidate.parentId === child.parentId && candidate._id === request.childId)
-                && request.approved === ApprovalStatus.Pending));
+                && request.approved === ApprovalStatus.Pending)));
         });
     }
 

@@ -3,7 +3,7 @@ import Button from "@components/button/Button";
 import {ClientContext} from "@contexts/ClientContext";
 import LabelledInput from "../../components/LabeledInput";
 import {ChildAccount} from "@models/child-account";
-import {ApprovalStatus, Transaction} from "@models/transaction";
+import type {TransactionDto} from "@models/dto/transaction";
 import {Option} from "@models/option";
 import {AuthContext} from "@contexts/AuthContext";
 import IClient from "@models/client";
@@ -43,7 +43,7 @@ export default function ChildDashboard({previewAccount}: ChildDashboardProps = {
     const [pretendAdded, setPretendAdded] = useState("");
     const [requestAmount, setRequestAmount] = useState("");
     const [requestReason, setRequestReason] = useState("");
-    const [pendingRequests, setPendingRequests] = useState<Transaction[]>([]);
+    const [pendingRequests, setPendingRequests] = useState<TransactionDto[]>([]);
     const [report, setReport] = useState<ChildReport | null>(null);
     const [reportLoading, setReportLoading] = useState(true);
     const [reportError, setReportError] = useState("");
@@ -92,16 +92,12 @@ export default function ChildDashboard({previewAccount}: ChildDashboardProps = {
             return;
         }
 
-        const newRequest: Transaction = {
-            amount: Number(requestAmount),
-            date: new Date(),
-            childId,
-            reason: requestReason,
-            approved: ApprovalStatus.Pending,
-        };
-        // Send request to backend
+        const amount = Number(requestAmount);
         try {
-            const updatedRequests = await client.sendRequest(newRequest, (newRequest.amount < 0) ? {error: "Cannot have negative"} as Option : undefined);
+            const updatedRequests = await client.sendRequest(
+                {childId, amount, reason: requestReason},
+                amount < 0 ? {error: "Cannot have negative"} as Option : undefined,
+            );
             setPendingRequests(updatedRequests);
         } catch (error: unknown) {
             setError(error instanceof Error ? error.message : 'Unable to send request');

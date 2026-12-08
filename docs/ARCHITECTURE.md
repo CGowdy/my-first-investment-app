@@ -48,14 +48,15 @@ The public portfolio deployment deliberately selects `MockClient`. Its fictional
 | Server services | `app/server` | Server-only application orchestration, authentication, and persistence adapters |
 | Data adapter | `app/server/database/mongodb.ts` | Server-only MongoDB driver access and legacy response-shape compatibility |
 | Domain rules | `app/domain` | Framework-independent decisions such as request approval and resulting balance changes |
-| Domain-shaped types | `app/models` | Users, child accounts, transactions, and client-facing contracts |
+| Domain-shaped types | `app/models` | Split into application **commands**, persisted **records**, and browser **DTOs** (purchase-request slice first; see `docs/adr/0014-commands-records-dtos.md`) |
 | Browser flows | `tests/e2e` | Mock Chromium PR gate plus reserved-fixture live-Mongo Playwright (`mongo-chromium`, see ADR 0012) |
+
 ## Main architectural risks
 
 1. MongoDB response shapes and ObjectId representations still leak through application code. The adapter currently preserves the retired Data API response envelope to keep this migration narrow.
 2. Some business behavior remains spread across components, clients, and route handlers instead of application services.
 3. Floating-point currency remains a risk even though growth calculations now use injected UTC timestamps and round credited amounts to cents.
-4. A future mobile app would still benefit from further separation of browser DTOs from application commands and persisted records, even though failed responses now share one error envelope.
+4. Child-account and auth surfaces still largely share record-shaped types with the browser; only the purchase-request slice fully separates commands, records, and DTOs so far (failed responses already share one error envelope).
 
 ## Target direction
 

@@ -1,5 +1,5 @@
 import {ChildAccount} from "@models/child-account";
-import {Transaction} from "@models/transaction";
+import type {TransactionDto} from "@models/dto/transaction";
 import {useContext, useState} from "react";
 import {ClientContext} from "@contexts/ClientContext";
 import IClient from "@models/client";
@@ -9,10 +9,10 @@ import {EditChildAccountDialog} from "./EditChildAccountDialog";
 
 export type ChildPreviewProps = {
 	child: ChildAccount;
-	pendingRequests: Transaction[];
+	pendingRequests: TransactionDto[];
 	requestInProgress: string | null;
-	onApproveRequest: (request: Transaction) => Promise<void>;
-	onDenyRequest: (request: Transaction) => Promise<void>;
+	onApproveRequest: (request: TransactionDto) => Promise<void>;
+	onDenyRequest: (request: TransactionDto) => Promise<void>;
 	onBalanceChanged: (childId: string, balance: number) => void;
 	onChildUpdated: (child: ChildAccount) => void;
 	onViewAsChild: (child: ChildAccount) => void;

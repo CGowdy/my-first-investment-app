@@ -4,7 +4,7 @@ import {ClientContext} from "@contexts/ClientContext";
 import {ChildAccount} from "@models/child-account";
 import {AuthContext} from "@contexts/AuthContext";
 import IClient from "@models/client";
-import {ApprovalStatus, Transaction} from "@models/transaction";
+import type {TransactionDto} from "@models/dto/transaction";
 import {ChildPreview} from "./ChildPreview";
 import Button from "@components/button/Button";
 
@@ -14,7 +14,7 @@ type ParentDashboardProps = {
 
 export default function ParentDashboard({onViewAsChild}: ParentDashboardProps) {
 	const [childAccounts, setChildAccounts] = useState<ChildAccount[]>([]);
-	const [pendingRequests, setPendingRequests] = useState<Transaction[]>([]);
+	const [pendingRequests, setPendingRequests] = useState<TransactionDto[]>([]);
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
 	const [loadingDashboard, setLoadingDashboard] = useState(true);
 	const [requestInProgress, setRequestInProgress] = useState<string | null>(null);
@@ -61,12 +61,12 @@ export default function ParentDashboard({onViewAsChild}: ParentDashboardProps) {
 		));
 	};
 
-	const handleApproveRequest = async (request: Transaction) => {
+	const handleApproveRequest = async (request: TransactionDto) => {
 		if (!request._id || requestInProgress) return;
 		setRequestInProgress(request._id);
 		setRequestError("");
 		try {
-			const remainingRequests = await client.approveRequest({...request, approved: ApprovalStatus.Approved});
+			const remainingRequests = await client.approveRequest({requestId: request._id});
 			setPendingRequests(remainingRequests);
 			try {
 				const refreshedChild = await client.getChildAccount(request.childId);
@@ -81,12 +81,12 @@ export default function ParentDashboard({onViewAsChild}: ParentDashboardProps) {
 		}
 	};
 
-	const handleDenyRequest = async (request: Transaction) => {
+	const handleDenyRequest = async (request: TransactionDto) => {
 		if (!request._id || requestInProgress) return;
 		setRequestInProgress(request._id);
 		setRequestError("");
 		try {
-			setPendingRequests(await client.rejectRequest({...request, approved: ApprovalStatus.Rejected}));
+			setPendingRequests(await client.rejectRequest({requestId: request._id}));
 		} catch {
 			setRequestError("We couldn’t decline that request. Nothing was changed.");
 		} finally {
