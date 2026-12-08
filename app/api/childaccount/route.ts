@@ -13,21 +13,29 @@ import type {StoredUser} from "../../server/auth/types";
 import {toAuthenticatedChildAccount} from "../auth/security";
 import {readSession} from "../../server/auth/session";
 import {createChildAccountRecords, parseCreateChildAccount} from "../../domain/child-account-provisioning";
+import {
+    apiErrorResponse,
+    badRequestError,
+    conflictError,
+    forbiddenError,
+    serverError,
+    unauthenticatedError,
+} from "../../server/http/api-response";
+import {readJsonBody} from "../../server/http/read-json";
 
 export const POST = async (req: Request) => {
     try {
         const session = await readSession();
         if (!session) {
-            return Response.json({error: {code: "UNAUTHENTICATED", message: "Authentication required"}}, {status: 401});
+            return unauthenticatedError();
         }
         if (session.role !== "guardian" || session.userId !== session.familyId) {
-            return Response.json({error: {code: "FORBIDDEN", message: "Guardian access required"}}, {status: 403});
+            return forbiddenError("Guardian access required");
         }
 
-        const requestBody = await req.json().catch(() => null);
-        const requestData = parseCreateChildAccount(requestBody);
+        const requestData = parseCreateChildAccount(await readJsonBody(req));
         if (!requestData) {
-            return Response.json({error: {code: "INVALID_CHILD_ACCOUNT", message: "Invalid child account"}}, {status: 400});
+            return badRequestError("INVALID_CHILD_ACCOUNT", "Invalid child account");
         }
         await ensureUserUsernameUniqueIndex();
         const passwordHash = await hashPassword(requestData.password);
@@ -74,13 +82,13 @@ export const POST = async (req: Request) => {
         });
 
         if ("error" in result) {
-            return Response.json({error: {code: result.error, message: "Username is already in use"}}, {status: 409});
+            return conflictError("USERNAME_TAKEN", "Username is already in use");
         }
         return Response.json(toAuthenticatedChildAccount(result.child));
     } catch (error) {
         if (isDuplicateKeyError(error)) {
-            return Response.json({error: {code: "USERNAME_TAKEN", message: "Username is already in use"}}, {status: 409});
+            return apiErrorResponse(409, "USERNAME_TAKEN", "Username is already in use");
         }
-        return Response.json({error: {code: "SERVER_ERROR", message: "Unable to create child account"}}, {status: 500});
+        return serverError("Unable to create child account");
     }
 };

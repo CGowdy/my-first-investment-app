@@ -5,6 +5,7 @@ import {ChildAccount, CreateChildAccountInput} from "@models/child-account";
 import type {UpdateChildAccountInput} from "@models/child-account-profile";
 import type {ChildReport} from "@models/child-report";
 import {Transaction} from "@models/transaction";
+import {readApiErrorMessage} from "./read-api-error";
 
 type DeleteChildAccountResponse = {deletedCount: number};
 
@@ -16,8 +17,7 @@ export default class MongoDbClient implements IClient {
             body: JSON.stringify(registration),
         });
         if (!response.ok) {
-            const error = await response.json().catch(() => null) as {error?: {message?: string}} | null;
-            throw new Error(error?.error?.message ?? "Unable to create account");
+            throw new Error(await readApiErrorMessage(response, "Unable to create account"));
         }
         return await response.json() as AuthenticatedAccount;
     }
@@ -56,8 +56,7 @@ export default class MongoDbClient implements IClient {
             body: JSON.stringify(childData),
         });
         if (!response.ok) {
-            const error = await response.json().catch(() => null) as {error?: {message?: string}} | null;
-            throw new Error(error?.error?.message ?? "Unable to create child account");
+            throw new Error(await readApiErrorMessage(response, "Unable to create child account"));
         }
         return await response.json() as ChildAccount;
     }
@@ -68,8 +67,7 @@ export default class MongoDbClient implements IClient {
             body: JSON.stringify(childData),
         });
         if (!response.ok) {
-            const error = await response.json().catch(() => null) as {error?: {message?: string}} | null;
-            throw new Error(error?.error?.message ?? "Unable to update child account");
+            throw new Error(await readApiErrorMessage(response, "Unable to update child account"));
         }
         return await response.json() as ChildAccount;
     }
@@ -126,8 +124,7 @@ export default class MongoDbClient implements IClient {
             body: JSON.stringify(transaction),
         });
         if (!response.ok) {
-            const error = await response.json().catch(() => null) as {error?: {message?: string}} | null;
-            throw new Error(error?.error?.message ?? "Unable to approve request");
+            throw new Error(await readApiErrorMessage(response, "Unable to approve request"));
         }
         return await response.json() as Transaction[];
     }
@@ -143,8 +140,7 @@ export default class MongoDbClient implements IClient {
             body: JSON.stringify({amount: adjustment}),
         });
         if (!response.ok) {
-            const error = await response.json().catch(() => null) as {error?: {message?: string}} | null;
-            throw new Error(error?.error?.message ?? "Unable to adjust balance");
+            throw new Error(await readApiErrorMessage(response, "Unable to adjust balance"));
         }
         return await response.json() as ChildAccount;
     }
@@ -152,8 +148,7 @@ export default class MongoDbClient implements IClient {
     async getChildReport(childUserId: string): Promise<ChildReport> {
         const response = await fetch(`/api/childaccount/${childUserId}/report`);
         if (!response.ok) {
-            const error = await response.json().catch(() => null) as {error?: {message?: string}} | null;
-            throw new Error(error?.error?.message ?? "Unable to load child report");
+            throw new Error(await readApiErrorMessage(response, "Unable to load child report"));
         }
         return await response.json() as ChildReport;
     }
@@ -164,8 +159,7 @@ export default class MongoDbClient implements IClient {
             body: JSON.stringify({targetBalance: balance}),
         });
         if (!response.ok) {
-            const error = await response.json().catch(() => null) as {error?: {message?: string}} | null;
-            throw new Error(error?.error?.message ?? "Unable to set balance");
+            throw new Error(await readApiErrorMessage(response, "Unable to set balance"));
         }
         return await response.json() as ChildAccount;
     }

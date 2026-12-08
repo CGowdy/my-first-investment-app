@@ -44,6 +44,7 @@ The public portfolio deployment deliberately selects `MockClient`. Its fictional
 | Client state | `app/context` | Selected data client and browser-side session |
 | Client gateway | `app/clients` | Mock behavior or HTTP calls to route handlers |
 | HTTP API | `app/api` | HTTP request parsing, authorization entry points, response translation, and server-operation coordination |
+| Shared HTTP contract | `app/server/http`, `app/models/api-error.ts` | Safe JSON reads and the shared `{error: {code, message}}` failure envelope |
 | Server services | `app/server` | Server-only application orchestration, authentication, and persistence adapters |
 | Data adapter | `app/server/database/mongodb.ts` | Server-only MongoDB driver access and legacy response-shape compatibility |
 | Domain rules | `app/domain` | Framework-independent decisions such as request approval and resulting balance changes |
@@ -51,11 +52,10 @@ The public portfolio deployment deliberately selects `MockClient`. Its fictional
 | Browser flows | `tests/e2e` | Mock Chromium PR gate plus reserved-fixture live-Mongo Playwright (`mongo-chromium`, see ADR 0012) |
 ## Main architectural risks
 
-1. Several API boundaries still need a shared validation and error-response contract.
-2. MongoDB response shapes and ObjectId representations still leak through application code. The adapter currently preserves the retired Data API response envelope to keep this migration narrow.
-3. Some business behavior remains spread across components, clients, and route handlers instead of application services.
-4. Floating-point currency remains a risk even though growth calculations now use injected UTC timestamps and round credited amounts to cents.
-5. A future mobile app would have to depend on unstable, web-shaped endpoints unless an explicit API contract is established.
+1. MongoDB response shapes and ObjectId representations still leak through application code. The adapter currently preserves the retired Data API response envelope to keep this migration narrow.
+2. Some business behavior remains spread across components, clients, and route handlers instead of application services.
+3. Floating-point currency remains a risk even though growth calculations now use injected UTC timestamps and round credited amounts to cents.
+4. A future mobile app would still benefit from further separation of browser DTOs from application commands and persisted records, even though failed responses now share one error envelope.
 
 ## Target direction
 
@@ -77,7 +77,7 @@ Recommended sequencing:
 
 1. Stabilize the existing web prototype and make mock flows deterministic.
 2. Define the family/guardian/child authorization model and replace prototype authentication.
-3. Establish validated API contracts and a single representation for IDs, dates, statuses, and money.
+3. Finish separating browser DTOs from application commands and persisted records, and converge on a single representation for IDs, dates, statuses, and money.
 4. Make transactions the auditable source of balance changes, with atomic writes or database transactions.
 5. Extract framework-independent domain rules for requests, approvals, balance changes, and growth.
 6. Make the responsive child experience excellent, then choose whether a PWA is sufficient or a native shell is justified.
@@ -90,6 +90,6 @@ Recommended sequencing:
 - Every balance-affecting command should produce one durable ledger entry with actor, reason, timestamp, amount, before balance (`originalBalance`), and after balance (`finalBalance`), written atomically with the child balance update.
 - Status changes should be explicit valid transitions, not arbitrary numeric enum updates.
 - Store timestamps in UTC and inject a clock into time-dependent domain logic and tests.
-- Prefer a schema validator at every API boundary and return consistent error objects.
+- Validate untrusted request bodies with shared parsers at every API boundary and return the shared `{error: {code, message}}` envelope (see `docs/adr/0012-shared-api-error-and-validation-contract.md`).
 - Keep persisted types separate from API DTOs and UI view models.
 - Treat the future mobile client as a consumer of the same application API, not a second implementation of the rules.

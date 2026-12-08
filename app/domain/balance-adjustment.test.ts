@@ -1,6 +1,6 @@
 import type {ChildAccount} from "@models/child-account";
 import {ApprovalStatus} from "@models/transaction";
-import {createBalanceAdjustment} from "./balance-adjustment";
+import {createBalanceAdjustment, parseBalanceAdjustmentInput} from "./balance-adjustment";
 
 const child: ChildAccount = {
     _id: "child-1",
@@ -12,6 +12,41 @@ const child: ChildAccount = {
     interest: 5,
 };
 const recordedAt = new Date("2026-01-02T00:00:00.000Z");
+
+describe("parseBalanceAdjustmentInput", () => {
+    it("accepts an amount adjustment", () => {
+        expect(parseBalanceAdjustmentInput({amount: 10, childId: "attacker"})).toEqual({
+            ok: true,
+            value: {kind: "amount", amount: 10},
+        });
+    });
+
+    it("accepts a non-negative target balance", () => {
+        expect(parseBalanceAdjustmentInput({targetBalance: 40})).toEqual({
+            ok: true,
+            value: {kind: "targetBalance", targetBalance: 40},
+        });
+    });
+
+    it.each([
+        null,
+        [],
+        {},
+        {amount: "10"},
+        {amount: 10, targetBalance: 40},
+        {amount: Number.POSITIVE_INFINITY},
+    ])("rejects malformed adjustment shape %p", value => {
+        expect(parseBalanceAdjustmentInput(value)).toEqual({ok: false, code: "INVALID_ADJUSTMENT"});
+    });
+
+    it.each([
+        {targetBalance: -1},
+        {targetBalance: Number.NaN},
+        {targetBalance: 1_000_000_001},
+    ])("rejects invalid target balance %p", value => {
+        expect(parseBalanceAdjustmentInput(value)).toEqual({ok: false, code: "INVALID_BALANCE"});
+    });
+});
 
 describe("createBalanceAdjustment", () => {
     it("creates an audited positive adjustment", () => {

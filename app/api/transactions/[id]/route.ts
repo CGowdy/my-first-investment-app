@@ -1,7 +1,11 @@
+import {apiErrorResponse} from "../../../server/http/api-response";
+
 // Generic transaction deletion is intentionally unavailable in the product API.
 export async function DELETE() {
-    return Response.json(
-        {error: {code: "METHOD_NOT_ALLOWED", message: "Transaction deletion is not supported"}},
-        {status: 405, headers: {Allow: ""}},
+    return apiErrorResponse(
+        405,
+        "METHOD_NOT_ALLOWED",
+        "Transaction deletion is not supported",
+        {headers: {Allow: ""}},
     );
 }

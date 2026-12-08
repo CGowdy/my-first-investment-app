@@ -5,12 +5,13 @@ import {Collection, findById, findMany, withMongoTransaction} from "@server/data
 import {canAccessChild} from "../../../../server/auth/authorization";
 import {readSession} from "../../../../server/auth/session";
 import {settleChildGrowth} from "../../../../server/growth/settle-child-growth";
+import {notFoundError, serverError, unauthenticatedError} from "../../../../server/http/api-response";
 
 export async function GET(_req: Request, {params}: {params: Promise<{id: string}>}) {
     try {
         const session = await readSession();
         if (!session) {
-            return Response.json({error: {code: "UNAUTHENTICATED", message: "Authentication required"}}, {status: 401});
+            return unauthenticatedError();
         }
 
         const {id} = await params;
@@ -29,10 +30,10 @@ export async function GET(_req: Request, {params}: {params: Promise<{id: string}
         });
 
         if (!report) {
-            return Response.json({error: {code: "NOT_FOUND", message: "Child account not found"}}, {status: 404});
+            return notFoundError("Child account not found");
         }
         return Response.json(report);
     } catch {
-        return Response.json({error: {code: "SERVER_ERROR", message: "Unable to load child report"}}, {status: 500});
+        return serverError("Unable to load child report");
     }
 }

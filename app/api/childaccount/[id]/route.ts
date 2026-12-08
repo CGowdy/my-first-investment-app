@@ -12,20 +12,20 @@ import {canAccessChild, canManageChild} from "../../../server/auth/authorization
 import {hashPassword} from "../../../server/auth/password";
 import {readSession} from "../../../server/auth/session";
 import {settleChildGrowth} from "../../../server/growth/settle-child-growth";
+import {
+    apiErrorResponse,
+    badRequestError,
+    notFoundError,
+    serverError,
+    unauthenticatedError,
+} from "../../../server/http/api-response";
+import {readJsonBody} from "../../../server/http/read-json";
 import {toAuthenticatedChildAccount} from "../../auth/security";
-
-function authenticationRequired(): Response {
-    return Response.json({error: {code: "UNAUTHENTICATED", message: "Authentication required"}}, {status: 401});
-}
-
-function childNotFound(): Response {
-    return Response.json({error: {code: "NOT_FOUND", message: "Child account not found"}}, {status: 404});
-}
 
 export const GET = async (_req: Request, {params}: {params: Promise<{id: string}>}) => {
     try {
         const session = await readSession();
-        if (!session) return authenticationRequired();
+        if (!session) return unauthenticatedError();
 
         const {id} = await params;
         const result = await withMongoTransaction(async databaseSession => {
@@ -34,23 +34,23 @@ export const GET = async (_req: Request, {params}: {params: Promise<{id: string}
             return settleChildGrowth(childAccount, new Date(), databaseSession);
         });
         if (!result) {
-            return childNotFound();
+            return notFoundError("Child account not found");
         }
 
         return Response.json(result);
     } catch {
-        return Response.json({error: {code: "SERVER_ERROR", message: "Unable to load child account"}}, {status: 500});
+        return serverError("Unable to load child account");
     }
 };
 
 export const PATCH = async (req: Request, {params}: {params: Promise<{id: string}>}) => {
     try {
         const session = await readSession();
-        if (!session) return authenticationRequired();
+        if (!session) return unauthenticatedError();
 
-        const update = parseUpdateChildAccount(await req.json());
+        const update = parseUpdateChildAccount(await readJsonBody(req));
         if (!update) {
-            return Response.json({error: {code: "INVALID_ACCOUNT", message: "Enter valid child account details"}}, {status: 400});
+            return badRequestError("INVALID_ACCOUNT", "Enter valid child account details");
         }
 
         await ensureUserUsernameUniqueIndex();
@@ -79,12 +79,12 @@ export const PATCH = async (req: Request, {params}: {params: Promise<{id: string
             return toAuthenticatedChildAccount(nextChild);
         });
 
-        if (!updatedChild) return childNotFound();
+        if (!updatedChild) return notFoundError("Child account not found");
         return Response.json(updatedChild);
     } catch (error) {
         if (isDuplicateKeyError(error)) {
-            return Response.json({error: {code: "USERNAME_TAKEN", message: "Username is already in use"}}, {status: 409});
+            return apiErrorResponse(409, "USERNAME_TAKEN", "Username is already in use");
         }
-        return Response.json({error: {code: "SERVER_ERROR", message: "Unable to update child account"}}, {status: 500});
+        return serverError("Unable to update child account");
     }
 };

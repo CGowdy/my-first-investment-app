@@ -81,4 +81,22 @@ describe("purchase request route", () => {
         expect(response.status).toBe(404);
         expect(mockedInsertOne).not.toHaveBeenCalled();
     });
+
+    it("rejects invalid request bodies with the shared error envelope", async () => {
+        mockedReadSession.mockResolvedValue({userId: childId, familyId, role: "child"});
+
+        const response = await POST(new Request("http://localhost/api/childaccount/id/transactions", {
+            method: "POST",
+            body: JSON.stringify({amount: -5, reason: ""}),
+        }), routeParams);
+
+        expect(response.status).toBe(400);
+        await expect(response.json()).resolves.toEqual({
+            error: {
+                code: "INVALID_REQUEST",
+                message: "A positive amount and reason are required",
+            },
+        });
+        expect(mockedInsertOne).not.toHaveBeenCalled();
+    });
 });
