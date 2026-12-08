@@ -1,5 +1,7 @@
 # Architecture
 
+Durable decisions already made are recorded under `docs/adr/`. Shared product language lives in root `GLOSSARY.md`. New work that changes a durable design choice should add or update an ADR in the same PR (see `AGENTS.md` and `docs/agents/domain.md`).
+
 ## Current prototype
 
 The repository is a single Next.js 16 App Router application:

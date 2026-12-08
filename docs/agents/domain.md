@@ -49,3 +49,7 @@ If the concept you need isn't in the glossary yet, that's a signal: either you'r
 If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
 
 > _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
+
+## Per-PR ADR convention
+
+When a pull request makes a durable design decision, add or update an ADR in `docs/adr/` in that same PR. Use sequential numbering (`0001-slug.md`, …) and the short format in `.agents/skills/domain-modeling/ADR-FORMAT.md`. Skip ADRs for easy-to-reverse or unsurprising changes. If the PR also resolves domain vocabulary, update `GLOSSARY.md` alongside the ADR.

@@ -38,6 +38,8 @@ The app records a family's agreed-upon simulated balance. If a child saves enoug
 
 ## Core vocabulary
 
+Canonical agent-facing definitions also live in root `GLOSSARY.md`. Keep both aligned when vocabulary changes.
+
 - **Family:** the ownership and authorization boundary for guardians and children.
 - **Guardian:** an adult who administers a family and approves child requests.
 - **Child profile:** a child-facing identity owned by a family.
