@@ -3,16 +3,7 @@ import {toChildAccountDto, toChildAccountDtoList} from "./child-account";
 describe("toChildAccountDto", () => {
     it("copies a child-account record into the browser DTO without inventing fields", () => {
         const balanceLastUpdated = new Date("2026-01-02T00:00:00.000Z");
-        expect(toChildAccountDto({
-            _id: "child-1",
-            username: "kid",
-            displayName: "Kid",
-            parentId: "guardian-1",
-            balance: 40,
-            balanceLastUpdated,
-            interest: 5,
-            isChildAccount: true,
-        })).toEqual({
+        const dto = toChildAccountDto({
             _id: "child-1",
             username: "kid",
             displayName: "Kid",
@@ -22,6 +13,17 @@ describe("toChildAccountDto", () => {
             interest: 5,
             isChildAccount: true,
         });
+        expect(dto).toMatchObject({
+            _id: "child-1",
+            username: "kid",
+            displayName: "Kid",
+            parentId: "guardian-1",
+            balance: 40,
+            balanceLastUpdated,
+            interest: 5,
+            isChildAccount: true,
+        });
+        expect(dto).not.toHaveProperty("passwordHash");
     });
 
     it("always marks the DTO as a child account even when the record omits the flag", () => {
@@ -35,6 +37,7 @@ describe("toChildAccountDto", () => {
         });
         expect(dto.isChildAccount).toBe(true);
         expect(dto).not.toHaveProperty("passwordHash");
+        expect(JSON.parse(JSON.stringify(dto))).not.toHaveProperty("passwordHash");
     });
 });
 

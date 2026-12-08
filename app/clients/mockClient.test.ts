@@ -7,6 +7,74 @@ jest.mock("bcryptjs", () => ({
     hash: jest.fn().mockResolvedValue("hashed-password"),
 }));
 
+describe("MockClient auth role binding", () => {
+    it("binds child sessions by user id and fails closed when the profile is missing", async () => {
+        const client = new MockClient();
+        const orphan = {
+            _id: "orphan-child-user",
+            username: "orphan-child",
+            displayName: "Orphan",
+            passwordHash: mockUsers[0].passwordHash,
+            isChildAccount: true as const,
+        };
+        mockUsers.push(orphan);
+
+        try {
+            await expect(client.auth({username: "orphan-child", password: "pass123"})).resolves.toBeNull();
+            await expect(client.getSession()).resolves.toBeNull();
+        } finally {
+            mockUsers.pop();
+        }
+    });
+
+    it("does not treat a shared username as a child session for a guardian login", async () => {
+        const client = new MockClient();
+        const collidingChild = {
+            _id: "collision-child",
+            username: "parent1",
+            displayName: "Collision",
+            isChildAccount: true,
+            parentId: "1",
+            balance: 1,
+            balanceLastUpdated: new Date("2026-01-01T00:00:00.000Z"),
+            interest: 0,
+        };
+        mockChildren.push(collidingChild);
+
+        try {
+            const session = await client.auth({username: "parent1", password: "pass123"});
+            expect(session).toMatchObject({
+                _id: "1",
+                username: "parent1",
+                isChildAccount: false,
+            });
+            expect(session).not.toHaveProperty("balance");
+            expect(session).not.toHaveProperty("passwordHash");
+        } finally {
+            mockChildren.pop();
+        }
+    });
+});
+
+describe("MockClient child read authorization", () => {
+    it("rejects child profile reads outside the signed session", async () => {
+        const client = new MockClient();
+        await client.auth({username: "test-adult", password: "pass123"});
+
+        await expect(client.getChildAccount("123")).rejects.toThrow("Child with id 123 not found");
+        await expect(client.getChildAccounts("1")).resolves.toBeNull();
+    });
+
+    it("lets a child read only their own profile", async () => {
+        const client = new MockClient();
+        await client.auth({username: "child1", password: "pass123"});
+
+        await expect(client.getChildAccount("2")).resolves.toMatchObject({_id: "2", parentId: "1"});
+        await expect(client.getChildAccount("123")).rejects.toThrow("Child with id 123 not found");
+        await expect(client.getChildAccounts("1")).resolves.toBeNull();
+    });
+});
+
 describe("MockClient child provisioning", () => {
     it("creates the profile, login, and opening ledger entry together", async () => {
         const client = new MockClient();

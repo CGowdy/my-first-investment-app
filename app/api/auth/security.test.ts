@@ -25,16 +25,19 @@ describe("authentication boundary", () => {
     });
 
     it("returns an allowlisted account DTO without the password hash", () => {
-        expect(toAuthenticatedUser({
+        const dto = toAuthenticatedUser({
             _id: "parent-id",
             username: "parent1",
             passwordHash: "secret-hash",
             displayName: "Parent One",
-        })).toEqual({
+        });
+        expect(dto).toMatchObject({
             _id: "parent-id",
             username: "parent1",
             displayName: "Parent One",
             isChildAccount: false,
         });
+        expect(dto).not.toHaveProperty("password");
+        expect(dto).not.toHaveProperty("passwordHash");
     });
 });

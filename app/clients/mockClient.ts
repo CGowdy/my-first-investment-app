@@ -13,8 +13,8 @@ import type {
 import type {ChildAccountDto} from "@models/dto/child-account";
 import type {TransactionDto} from "@models/dto/transaction";
 import type {ChildReport} from "@models/child-report";
-import {toGuardianAccountDto} from "@models/mappers/auth";
-import {toChildAccountDto, toChildAccountDtoList} from "@models/mappers/child-account";
+import {createGuardianAccountDto, toGuardianAccountDto} from "@models/mappers/auth";
+import {createChildAccountDto, toChildAccountDto, toChildAccountDtoList} from "@models/mappers/child-account";
 import {toTransactionDtoList} from "@models/mappers/transaction";
 import type {ChildAccountRecord} from "@models/records/child-account";
 import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
@@ -145,14 +145,55 @@ function loadStoredSession(): AuthenticatedAccount | null {
     try {
         const rawSession = storage()?.getItem(demoSessionStorageKey);
         if (!rawSession) return null;
-        const session = JSON.parse(rawSession) as AuthenticatedAccount;
-        if ("balanceLastUpdated" in session && session.balanceLastUpdated) {
-            session.balanceLastUpdated = new Date(session.balanceLastUpdated);
+        const parsed = JSON.parse(rawSession) as Record<string, unknown>;
+        // Rebuild through DTO builders so stored extras (e.g. passwordHash) cannot re-enter session state.
+        if (parsed.isChildAccount) {
+            if (
+                typeof parsed.username !== "string"
+                || typeof parsed.displayName !== "string"
+                || typeof parsed.parentId !== "string"
+                || typeof parsed.balance !== "number"
+                || typeof parsed.interest !== "number"
+                || parsed.balanceLastUpdated === undefined
+                || parsed.balanceLastUpdated === null
+            ) {
+                return null;
+            }
+            const balanceLastUpdated = new Date(parsed.balanceLastUpdated as string | number | Date);
+            if (Number.isNaN(balanceLastUpdated.getTime())) return null;
+            return createChildAccountDto({
+                _id: typeof parsed._id === "string" ? parsed._id : undefined,
+                username: parsed.username,
+                displayName: parsed.displayName,
+                parentId: parsed.parentId,
+                balance: parsed.balance,
+                balanceLastUpdated,
+                interest: parsed.interest,
+            });
         }
-        return session;
+        if (typeof parsed.username !== "string" || typeof parsed.displayName !== "string") return null;
+        return createGuardianAccountDto({
+            _id: typeof parsed._id === "string" ? parsed._id : undefined,
+            username: parsed.username,
+            displayName: parsed.displayName,
+            isChildAccount: false,
+        });
     } catch {
         return null;
     }
+}
+
+function canAccessMockChild(
+    session: AuthenticatedAccount | null,
+    child: ChildAccountRecord,
+): boolean {
+    if (!session?._id) return false;
+    if (session.isChildAccount) return session._id === child._id;
+    return child.parentId === session._id;
+}
+
+function canManageMockFamily(session: AuthenticatedAccount | null, familyId: string): boolean {
+    return Boolean(session?._id && !session.isChildAccount && session._id === familyId);
 }
 
 function settleMockChildGrowth(child: ChildAccountRecord, asOf: Date, checkpointIfZero = false): ChildAccountRecord {
@@ -192,10 +233,12 @@ export default class MockClient implements IClient {
     }
 
     async auth(userData: LoginCommand): Promise<AuthenticatedAccount | null> {
-        const user = mockUsers.find(user => user.username === userData.username);
+        const user = mockUsers.find(candidate => candidate.username === userData.username);
         if (!user || !await compare(userData.password, user.passwordHash)) return null;
-        const child = mockChildren.find(child => child.username === userData.username);
-        if (child) {
+        // Mirror POST /api/auth: role comes from UserRecord.isChildAccount; child binds by _id.
+        if (user.isChildAccount) {
+            const child = mockChildren.find(candidate => candidate._id === user._id);
+            if (!child) return null;
             settleMockChildGrowth(child, new Date());
             this.session = toChildAccountDto(child);
         } else {
@@ -285,6 +328,9 @@ export default class MockClient implements IClient {
     }
 
     getChildAccounts(parentId: string): Promise<ChildAccountDto[] | null> {
+        if (!canManageMockFamily(this.session, parentId)) {
+            return Promise.resolve(null);
+        }
         return Promise.resolve(toChildAccountDtoList(mockChildren
             .filter(child => child.parentId === parentId)
             .map(child => settleMockChildGrowth(child, new Date()))));
@@ -423,9 +469,12 @@ export default class MockClient implements IClient {
 
     getChildAccount(childUserId: string): Promise<ChildAccountDto> {
         return new Promise((resolve, reject) => {
-            const child = mockChildren.find(child => child._id === childUserId);
-            if (child) resolve(toChildAccountDto(settleMockChildGrowth(child, new Date())));
-            else reject(new Error(`Child with id ${childUserId} not found`));
+            const child = mockChildren.find(candidate => candidate._id === childUserId);
+            if (!child || !canAccessMockChild(this.session, child)) {
+                reject(new Error(`Child with id ${childUserId} not found`));
+                return;
+            }
+            resolve(toChildAccountDto(settleMockChildGrowth(child, new Date())));
         });
     }
 

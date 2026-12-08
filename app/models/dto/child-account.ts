@@ -1,12 +1,15 @@
+declare const childAccountDtoBrand: unique symbol;
+
 /**
  * Browser-facing child-account payload.
- * Distinct from ChildAccountRecord so response mapping can evolve (IDs, dates, money)
- * without coupling the UI to persistence. Never includes password material.
+ * Branded so persisted records are not assignable to this type; build via mapper copy.
+ * The brand is a symbol key and is omitted by `JSON.stringify` / `Response.json`.
  *
  * Wire field names currently match the record for compatibility; treat this type as
- * the contract the browser may read.
+ * the contract the browser may read. Never includes password material.
  */
-export interface ChildAccountDto {
+export type ChildAccountDto = {
+    readonly [childAccountDtoBrand]: "ChildAccountDto";
     _id?: string;
     username: string;
     displayName: string;
@@ -15,4 +18,7 @@ export interface ChildAccountDto {
     balance: number;
     balanceLastUpdated: Date;
     interest: number;
-}
+};
+
+/** Shared brand token for constructing DTOs by copy in the child-account mapper. */
+export const childAccountDtoBrandKey: typeof childAccountDtoBrand = childAccountDtoBrand;

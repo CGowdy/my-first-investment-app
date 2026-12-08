@@ -1,5 +1,6 @@
 /** @jest-environment node */
 
+import {createGuardianAccountDto} from "@models/mappers/auth";
 import {registerGuardian} from "../../../server/auth/register-guardian";
 import {POST} from "./route";
 
@@ -19,12 +20,12 @@ describe("guardian registration", () => {
         jest.resetAllMocks();
         mockedRegisterGuardian.mockResolvedValue({
             ok: true,
-            account: {
+            account: createGuardianAccountDto({
                 _id: "guardian-1",
                 username: "test-adult",
                 displayName: "Test Adult",
                 isChildAccount: false,
-            },
+            }),
         });
     });
 
@@ -34,6 +35,7 @@ describe("guardian registration", () => {
             displayName: "Test Adult",
             password: "test-pass-123",
         }));
+        const body = await response.json();
 
         expect(response.status).toBe(201);
         expect(mockedRegisterGuardian).toHaveBeenCalledWith({
@@ -41,12 +43,14 @@ describe("guardian registration", () => {
             displayName: "Test Adult",
             password: "test-pass-123",
         });
-        await expect(response.json()).resolves.toEqual({
+        expect(body).toMatchObject({
             _id: "guardian-1",
             username: "test-adult",
             displayName: "Test Adult",
             isChildAccount: false,
         });
+        expect(body).not.toHaveProperty("password");
+        expect(body).not.toHaveProperty("passwordHash");
     });
 
     it("rejects an invalid registration before accessing MongoDB", async () => {
