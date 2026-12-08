@@ -90,6 +90,6 @@ Recommended sequencing:
 - Every balance-affecting command should produce one durable ledger entry with actor, reason, timestamp, amount, before balance (`originalBalance`), and after balance (`finalBalance`), written atomically with the child balance update.
 - Status changes should be explicit valid transitions, not arbitrary numeric enum updates.
 - Store timestamps in UTC and inject a clock into time-dependent domain logic and tests.
-- Validate untrusted request bodies with shared parsers at every API boundary and return the shared `{error: {code, message}}` envelope (see `docs/adr/0012-shared-api-error-and-validation-contract.md`).
+- Validate untrusted request bodies with shared parsers at every API boundary and return the shared `{error: {code, message}}` envelope (see `docs/adr/0013-shared-api-error-and-validation-contract.md`).
 - Keep persisted types separate from API DTOs and UI view models.
 - Treat the future mobile client as a consumer of the same application API, not a second implementation of the rules.
