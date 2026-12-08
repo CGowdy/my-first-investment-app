@@ -1,14 +1,19 @@
 import type {ChildReport, ChildReportItem, ChildReportSummary} from "@models/child-report";
 import {ApprovalStatus, type Transaction} from "@models/transaction";
 import {GROWTH_ACTOR_ID} from "./growth-accrual";
+import {hasCompletedLedgerBalances, type CompletedLedgerEntry} from "./ledger-entry";
 
 export function buildChildReport(transactions: Transaction[]): ChildReport {
     const spendingItems = transactions
-        .filter(transaction => transaction.approved === ApprovalStatus.Approved)
+        .filter((transaction): transaction is CompletedLedgerEntry =>
+            transaction.approved === ApprovalStatus.Approved
+            && hasCompletedLedgerBalances(transaction))
         .map(toReportItem)
         .sort(newestFirst);
     const growthItems = transactions
-        .filter(transaction => transaction.actorId === GROWTH_ACTOR_ID)
+        .filter((transaction): transaction is CompletedLedgerEntry =>
+            transaction.actorId === GROWTH_ACTOR_ID
+            && hasCompletedLedgerBalances(transaction))
         .map(toReportItem)
         .sort(newestFirst);
 
@@ -18,13 +23,13 @@ export function buildChildReport(transactions: Transaction[]): ChildReport {
     };
 }
 
-function toReportItem(transaction: Transaction): ChildReportItem {
+function toReportItem(transaction: CompletedLedgerEntry): ChildReportItem {
     return {
         id: transaction._id ?? `${transaction.childId}-${new Date(transaction.date).toISOString()}`,
         amount: transaction.amount,
         reason: transaction.reason,
         date: new Date(transaction.date).toISOString(),
-        ...(transaction.finalBalance === undefined ? {} : {resultingBalance: transaction.finalBalance}),
+        resultingBalance: transaction.finalBalance,
     };
 }
 

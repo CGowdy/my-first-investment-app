@@ -26,7 +26,7 @@ ClientContext -> IClient
 
 Guardian child-dashboard mode is presentation state owned by the dashboard page. It renders a guardian-owned child profile through the child UI without replacing the signed guardian session. The same child-facing commands remain available, but server routes authorize the guardian-family relationship explicitly and record the signed guardian as the actor when a guardian acts on the child's behalf.
 
-The data model centers on users, child accounts, and transactions. Usernames are protected by the unique `users_username_unique` database index. Balances are also stored directly on child accounts, while transactions provide a partial history. Simulated growth is settled lazily during authenticated account reads and before balance mutations.
+The data model centers on users, child accounts, and transactions. Usernames are protected by the unique `users_username_unique` database index. Balances are also stored directly on child accounts for fast reads, while completed ledger entries are the auditable explanation of every balance change. Each completed balance-changing row records `originalBalance` and `finalBalance` together with actor, reason, timestamp, and amount. Pending purchase requests are proposals only and do not carry settlement balances until approval. See `docs/adr/0005-atomic-ledger-balance-policy.md`. Simulated growth is settled lazily during authenticated account reads and before balance mutations.
 
 Guardian child-profile edits first settle or checkpoint pending growth under the prior interest rate, then update the login identity and child-account projection in one MongoDB transaction after an ownership check. Password replacement is optional and is hashed server-side; password material is never returned to the browser. A requested balance edit is deliberately a separate audited target-balance command that derives its adjustment from the authoritative settled balance, so profile editing cannot bypass the transaction ledger or apply a stale browser-side delta.
 
@@ -88,7 +88,7 @@ Recommended sequencing:
 - Route handlers translate HTTP; they should not own core financial-learning rules.
 - Data-bearing routes must authorize the signed session against the requested family or child resource; path and body IDs are never authorization.
 - UI components render state and collect intent; they should not directly enforce authorization or ledger invariants.
-- Every balance-affecting command should produce one durable ledger entry with actor, reason, timestamp, amount, and resulting balance.
+- Every balance-affecting command should produce one durable ledger entry with actor, reason, timestamp, amount, before balance (`originalBalance`), and after balance (`finalBalance`), written atomically with the child balance update.
 - Status changes should be explicit valid transitions, not arbitrary numeric enum updates.
 - Store timestamps in UTC and inject a clock into time-dependent domain logic and tests.
 - Prefer a schema validator at every API boundary and return consistent error objects.

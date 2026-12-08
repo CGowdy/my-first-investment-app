@@ -1,6 +1,7 @@
 import {Collection, findById, findMany, insertOne} from "@server/database/mongodb";
 import {ChildAccount} from "@models/child-account";
 import {ApprovalStatus, Transaction} from "@models/transaction";
+import {createPurchaseRequest} from "../../../../domain/purchase-request";
 import {canAccessChild, canSubmitRequestForChild} from "../../../../server/auth/authorization";
 import {readSession} from "../../../../server/auth/session";
 
@@ -26,26 +27,17 @@ export async function POST(req: Request, {params}: {params: Promise<{id: string}
         if (!child || !canSubmitRequestForChild(session, child)) return childNotFound();
 
         const body = await req.json() as Record<string, unknown>;
-        const reason = typeof body.reason === "string" ? body.reason.trim() : "";
-        if (
-            typeof body.amount !== "number"
-            || !Number.isFinite(body.amount)
-            || body.amount <= 0
-            || reason.length < 1
-            || reason.length > 500
-        ) {
+        const transaction = createPurchaseRequest({
+            amount: typeof body.amount === "number" ? body.amount : Number.NaN,
+            reason: typeof body.reason === "string" ? body.reason : "",
+            childId: id,
+            actorId: session.userId,
+            requestedAt: new Date(),
+        });
+        if (!transaction) {
             return Response.json({error: {code: "INVALID_REQUEST", message: "A positive amount and reason are required"}}, {status: 400});
         }
 
-        const transaction: Transaction = {
-            amount: body.amount,
-            originalBalance: child.balance,
-            childId: id,
-            reason,
-			approved: ApprovalStatus.Pending,
-			date: new Date(),
-			actorId: session.userId,
-		};
         const insertResult = await insertOne(Collection.Transactions, transaction);
         if (!insertResult?.insertedId) throw new Error("Failed to create request");
 

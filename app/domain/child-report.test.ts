@@ -11,10 +11,25 @@ const baseTransaction: Transaction = {
 };
 
 describe("buildChildReport", () => {
-    it("summarizes approved purchase spending and simulated growth separately", () => {
+    it("summarizes completed ledger spending and growth with resulting balances", () => {
         const report = buildChildReport([
-            {...baseTransaction, _id: "purchase-1", approved: ApprovalStatus.Approved, amount: 12, finalBalance: 88},
-            {...baseTransaction, _id: "purchase-2", approved: ApprovalStatus.Approved, amount: 8, finalBalance: 80, date: new Date("2026-01-02T00:00:00.000Z")},
+            {
+                ...baseTransaction,
+                _id: "purchase-1",
+                approved: ApprovalStatus.Approved,
+                amount: 12,
+                originalBalance: 100,
+                finalBalance: 88,
+            },
+            {
+                ...baseTransaction,
+                _id: "purchase-2",
+                approved: ApprovalStatus.Approved,
+                amount: 8,
+                originalBalance: 88,
+                finalBalance: 80,
+                date: new Date("2026-01-02T00:00:00.000Z"),
+            },
             {
                 ...baseTransaction,
                 _id: "growth-1",
@@ -22,14 +37,17 @@ describe("buildChildReport", () => {
                 actorId: "system:growth-rule",
                 reason: "Simulated growth: 2 days at 5% annual",
                 amount: 0.15,
+                originalBalance: 80,
                 finalBalance: 80.15,
             },
             {...baseTransaction, _id: "pending", approved: ApprovalStatus.Pending, amount: 99},
+            {...baseTransaction, _id: "incomplete-approval", approved: ApprovalStatus.Approved, amount: 5},
             {...baseTransaction, _id: "deposit", approved: ApprovalStatus.AdminApproved, amount: 25},
         ]);
 
         expect(report.spending).toMatchObject({total: 20, count: 2});
         expect(report.spending.items.map(item => item.id)).toEqual(["purchase-2", "purchase-1"]);
+        expect(report.spending.items[0]).toMatchObject({resultingBalance: 80});
         expect(report.growth).toMatchObject({total: 0.15, count: 1});
         expect(report.growth.items[0]).toMatchObject({id: "growth-1", resultingBalance: 80.15});
     });

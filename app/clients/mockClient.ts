@@ -8,12 +8,13 @@ import {ApprovalStatus, Transaction} from "@models/transaction";
 import {Option} from "@models/option";
 import {guid} from '../helper-functions';
 import {compare, hash} from "bcryptjs";
-import {approvePurchaseRequest} from "../domain/purchase-request";
+import {approvePurchaseRequest, createPurchaseRequest, denyPurchaseRequest} from "../domain/purchase-request";
 import {createBalanceAdjustment} from "../domain/balance-adjustment";
 import {createChildAccountRecords, parseCreateChildAccount} from "../domain/child-account-provisioning";
 import {applyChildAccountProfileUpdate, parseUpdateChildAccount} from "../domain/child-account-profile";
 import {buildChildReport} from "../domain/child-report";
 import {createGrowthAccrual, GROWTH_ACTOR_ID, type GrowthAccrualDecision} from "../domain/growth-accrual";
+import {createLedgerBalances} from "../domain/ledger-entry";
 import {parseGuardianRegistration} from "../domain/guardian-registration";
 
 
@@ -30,8 +31,29 @@ type MockState = {
     requests: Transaction[];
 };
 
+function openingLedgerEntry(
+    id: string,
+    childId: string,
+    balance: number,
+    familyId: string,
+    date: Date,
+    reason = "Account Creation - Initial balance",
+): Transaction {
+    return {
+        _id: id,
+        childId,
+        amount: balance,
+        ...createLedgerBalances(0, balance),
+        reason,
+        approved: ApprovalStatus.AdminApproved,
+        date,
+        actorId: familyId,
+    };
+}
+
 function createInitialState(): MockState {
     const now = Date.now();
+    const openedAt = new Date(now - 90 * 86_400_000);
     return {
         children: [
             {_id: "2", username: 'child1', displayName: 'Child 1', parentId: "1", balance: 250, balanceLastUpdated: new Date(), interest: 12},
@@ -51,11 +73,16 @@ function createInitialState(): MockState {
             {_id: "demo-theo", username: 'demo-theo', passwordHash: mockPasswordHash, displayName: 'Theo', isChildAccount: true},
         ],
         requests: [
+            openingLedgerEntry("opening-child1", "2", 250, "1", openedAt),
+            openingLedgerEntry("opening-child2", "123", 1150, "1", openedAt),
+            openingLedgerEntry("opening-manual-child", "manual-child", 100, "manual-parent", openedAt, "Manual test account - initial balance"),
+            openingLedgerEntry("opening-demo-maya", "demo-maya", 275.32, "demo-parent", new Date(now - 40 * 86_400_000)),
+            openingLedgerEntry("opening-demo-theo", "demo-theo", 1136.87, "demo-parent", new Date(now - 70 * 86_400_000)),
             {_id: "demo-pending-maya", childId: "demo-maya", amount: 24.50, reason: "A family pass for the science museum", approved: ApprovalStatus.Pending, date: new Date(now - 3_600_000), actorId: "demo-maya"},
             {_id: "demo-pending-theo", childId: "demo-theo", amount: 39, reason: "A new skateboard helmet", approved: ApprovalStatus.Pending, date: new Date(now - 86_400_000), actorId: "demo-theo"},
-            {_id: "demo-growth-maya", childId: "demo-maya", amount: 2.68, originalBalance: 275.32, finalBalance: 278, reason: "Simulated growth: 30 days at 12% annual", approved: ApprovalStatus.AdminApproved, date: new Date(now - 8 * 86_400_000), actorId: GROWTH_ACTOR_ID},
-            {_id: "demo-spending-maya", childId: "demo-maya", amount: 28, originalBalance: 278, finalBalance: 250, reason: "Art supplies for a weekend project", approved: ApprovalStatus.Approved, approvedAt: new Date(now - 6 * 86_400_000), date: new Date(now - 6 * 86_400_000), actorId: "demo-parent"},
-            {_id: "demo-growth-theo", childId: "demo-theo", amount: 13.13, originalBalance: 1136.87, finalBalance: 1150, reason: "Simulated growth: 60 days at 7% annual", approved: ApprovalStatus.AdminApproved, date: new Date(now - 10 * 86_400_000), actorId: GROWTH_ACTOR_ID},
+            {_id: "demo-growth-maya", childId: "demo-maya", amount: 2.68, ...createLedgerBalances(275.32, 278), reason: "Simulated growth: 30 days at 12% annual", approved: ApprovalStatus.AdminApproved, date: new Date(now - 8 * 86_400_000), actorId: GROWTH_ACTOR_ID},
+            {_id: "demo-spending-maya", childId: "demo-maya", amount: 28, ...createLedgerBalances(278, 250), reason: "Art supplies for a weekend project", approved: ApprovalStatus.Approved, approvedAt: new Date(now - 6 * 86_400_000), date: new Date(now - 6 * 86_400_000), actorId: "demo-parent"},
+            {_id: "demo-growth-theo", childId: "demo-theo", amount: 13.13, ...createLedgerBalances(1136.87, 1150), reason: "Simulated growth: 60 days at 7% annual", approved: ApprovalStatus.AdminApproved, date: new Date(now - 10 * 86_400_000), actorId: GROWTH_ACTOR_ID},
         ],
     };
 }
@@ -276,21 +303,35 @@ export default class MockClient implements IClient {
 
 	sendRequest(newRequest: Transaction, options?: Option): Promise<Transaction[]> {
 		return new Promise((resolve, reject) => {
-			if (options?.error) reject(new Error(options.error));
-			const child = mockChildren.find(child => child._id === newRequest.childId);
+			if (options?.error) {
+                reject(new Error(options.error));
+                return;
+            }
+			const child = mockChildren.find(candidate => candidate._id === newRequest.childId);
 			const canSubmit = child && this.session?._id && (
 				(this.session.isChildAccount && this.session._id === child._id)
 				|| (!this.session.isChildAccount && this.session._id === child.parentId)
 			);
-			if (child && canSubmit) {
-				newRequest._id ??= guid();
-				newRequest.actorId = this.session!._id;
-				mockRequests.push(newRequest);
-                persistMockState();
-                resolve(mockRequests.filter(request => mockChildren.filter(child => newRequest.childId === child._id).map(child => child._id).includes(request.childId)));
-            } else {
-				reject(new Error('Child not found'))
+			if (!child || !canSubmit || !this.session?._id) {
+				reject(new Error('Child not found'));
+                return;
             }
+
+            const request = createPurchaseRequest({
+                amount: newRequest.amount,
+                reason: newRequest.reason,
+                childId: child._id!,
+                actorId: this.session._id,
+                requestedAt: new Date(),
+            });
+            if (!request) {
+                reject(new Error("A positive amount and reason are required"));
+                return;
+            }
+
+            mockRequests.push({...request, _id: guid()});
+            persistMockState();
+            resolve(mockRequests.filter(candidate => candidate.childId === child._id && candidate.approved === ApprovalStatus.Pending));
         });
     }
 
@@ -329,18 +370,33 @@ export default class MockClient implements IClient {
 
     rejectRequest(transaction: Transaction, options?: Option): Promise<Transaction[]> {
         return new Promise((resolve, reject) => {
-            if (options?.error) reject(new Error(options.error));
-            //Find the transaction in the mockRequests array
+            if (options?.error) {
+                reject(new Error(options.error));
+                return;
+            }
             const transactionIndex = mockRequests.findIndex(request => request._id === transaction._id);
-            //If it's not found, reject
-            if (transactionIndex === -1) reject(new Error(`Transaction with id ${transaction._id} not found`));
-            //Otherwise remove it from the mockRequests array
+            if (transactionIndex === -1) {
+                reject(new Error(`Transaction with id ${transaction._id} not found`));
+                return;
+            }
             const transactionToReject = mockRequests[transactionIndex];
-            transactionToReject.approved = ApprovalStatus.Rejected;
+            const child = mockChildren.find(candidate => candidate._id === transactionToReject.childId);
+            if (!child?._id || !this.session?._id || this.session.isChildAccount || child.parentId !== this.session._id) {
+                reject(new Error("Request not found"));
+                return;
+            }
+
+            const decision = denyPurchaseRequest(transactionToReject, this.session._id, new Date());
+            if (!decision.ok) {
+                reject(new Error(decision.reason));
+                return;
+            }
+
+            mockRequests[transactionIndex] = {_id: transactionToReject._id, ...decision.transaction};
             persistMockState();
-            //Return the updated mockRequests array
-            const parentId = mockChildren.find(child => child._id === transaction.childId)?.parentId;
-            resolve(mockRequests.filter(request => mockChildren.filter(child => child.parentId === parentId).map(child => child._id).includes(request.childId) && request.approved === ApprovalStatus.Pending));
+            resolve(mockRequests.filter(request =>
+                mockChildren.some(candidate => candidate.parentId === child.parentId && candidate._id === request.childId)
+                && request.approved === ApprovalStatus.Pending));
         });
     }
 

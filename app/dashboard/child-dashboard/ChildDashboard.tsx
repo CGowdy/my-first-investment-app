@@ -94,12 +94,11 @@ export default function ChildDashboard({previewAccount}: ChildDashboardProps = {
 
         const newRequest: Transaction = {
             amount: Number(requestAmount),
-            originalBalance: childAccount.balance,
             date: new Date(),
             childId,
             reason: requestReason,
-            approved: ApprovalStatus.Pending
-        }
+            approved: ApprovalStatus.Pending,
+        };
         // Send request to backend
         try {
             const updatedRequests = await client.sendRequest(newRequest, (newRequest.amount < 0) ? {error: "Cannot have negative"} as Option : undefined);
