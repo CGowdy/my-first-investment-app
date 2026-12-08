@@ -29,10 +29,10 @@ Last reviewed: 2026-12-08
 | --- | --- | --- |
 | `npm run lint` | Passing | ESLint 9 with the Next.js 16 flat configuration and zero warnings. |
 | `npm run typecheck` | Passing | Next route generation and TypeScript complete successfully. |
-| `npm run test:unit` | Passing | 37 suites and 192 deterministic tests pass. |
+| `npm run test:unit` | Passing | 38 suites and 195 deterministic tests pass. |
 | `npm run build` | Passing | Next.js production build completes successfully. |
-| `npm run test:e2e` | Passing | 44 mock-backed Chromium tests pass using a Playwright-managed local server. |
-| `npm audit` | Passing | No known dependency vulnerabilities. |
+| `npm run test:e2e` | Passing | Mock-backed Chromium, Firefox, and WebKit projects reuse the same specs (44 per engine) on a Playwright-managed local server. |
+| `npm audit` | Failing | Production audit reports Next.js, sharp, and source-map-js advisories; unrelated to the multi-browser Playwright gate. |
 | Mongo Playwright integration | Ready to schedule | Fixture catalog, confirm-database latch, serial `mongo-chromium` workers, and scoped seed/cleanup are in place. Enable the scheduled workflow with `ENABLE_MONGO_INTEGRATION=true` plus Mongo/AUTH secrets; live runs still require those credentials. |
 
 ## MongoDB Atlas status
@@ -41,12 +41,12 @@ Last reviewed: 2026-12-08
 - Project-level database users and IP access-list entries survived the cluster replacement.
 - Local and deployed Mongo-backed environments now require `MONGODB_DATABASE`, an `AUTH_SECRET` of at least 32 characters, and either `MONGODB_URI` or the separate `MONGODB_USERNAME`, `MONGODB_PASSWORD`, and `MONGODB_CLUSTER_HOST` variables. Old Data API variables are obsolete.
 - `npm run test:e2e:integration` seeds deterministic Playwright-only accounts from `tests/e2e/mongo-integration-fixtures.json`, refuses to run unless `MONGO_INTEGRATION_CONFIRM_DATABASE` exactly equals `MONGODB_DATABASE`, runs `mongo-chromium` serially, and cleans up only reserved fixture IDs, usernames, and `fixtureKey` rows. See `docs/adr/0012-mongo-playwright-fixture-isolation.md`.
-- `.github/workflows/mongo-integration.yml` is the optional scheduled/manual gate; mock Chromium in `quality-gates.yml` remains the default PR check.
+- `.github/workflows/mongo-integration.yml` is the optional scheduled/manual gate; mock Chromium/Firefox/WebKit in `quality-gates.yml` remains the default PR check. See `docs/adr/0015-mock-multi-browser-playwright-gate.md`.
 
 ## Highest-priority stabilization work
 
 1. Extend command / record / DTO separation beyond the purchase-request slice (child-account and auth surfaces still share record-shaped types with the browser).
-2. Add Firefox/WebKit coverage after the core product flows stabilize.
+2. Optionally add mobile Playwright projects (`mobile-chrome`, `mobile-safari`) to a scheduled or opt-in gate after desktop multi-browser stays green.
 
 ## Product/engineering observations
 

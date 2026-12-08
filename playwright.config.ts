@@ -13,7 +13,8 @@ export default defineConfig({
         ? [['github'], ['html', {open: 'never'}]]
         : [['list']],
     retries: process.env.CI ? 2 : 0,
-    workers: mongoIntegrationRun || process.env.CI ? 1 : undefined,
+    // Live Mongo fixtures must stay serial; mock Chromium/Firefox/WebKit may parallelize.
+    workers: mongoIntegrationRun ? 1 : undefined,
     use: {
         baseURL,
         trace: 'retain-on-failure',

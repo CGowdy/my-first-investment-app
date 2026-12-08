@@ -46,7 +46,7 @@ npm run dev
 npm run check
 ```
 
-The default Playwright gate starts its own local server and runs mock-backed Chromium tests. `PLAYWRIGHT_TEST_BASE_URL` is only needed to target an existing server or deployment. Mongo-backed end-to-end tests touch shared external data through reserved fixtures; use `npm run test:e2e:integration` only when the task explicitly requires integration coverage and `MONGO_INTEGRATION_CONFIRM_DATABASE` matches `MONGODB_DATABASE`.
+The default Playwright gate starts its own local server and runs the same mock-backed specs on Chromium, Firefox, and WebKit. `PLAYWRIGHT_TEST_BASE_URL` is only needed to target an existing server or deployment. Mongo-backed end-to-end tests touch shared external data through reserved fixtures; use `npm run test:e2e:integration` only when the task explicitly requires integration coverage and `MONGO_INTEGRATION_CONFIRM_DATABASE` matches `MONGODB_DATABASE`.
 
 Before handing off, report exactly which checks passed, failed, or were not run.
 
