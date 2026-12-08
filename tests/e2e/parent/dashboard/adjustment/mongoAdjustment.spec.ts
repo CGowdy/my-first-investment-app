@@ -1,7 +1,8 @@
 import {expect, test} from "@playwright/test";
 import {loginAsMongoParent} from "@playwrightHelpers";
+import {mongoIntegrationAdjustmentChild} from "../../../mongoIntegrationFixtures";
 
-const adjustmentChildId = "65ada4aaf492160c4272914b";
+const adjustmentChildId = mongoIntegrationAdjustmentChild.id;
 
 test("a parent can atomically add to their child's Mongo-backed balance", async ({page}) => {
     await loginAsMongoParent(page);

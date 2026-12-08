@@ -1,6 +1,6 @@
 # Project Status
 
-Last reviewed: 2026-12-07
+Last reviewed: 2026-12-08
 
 ## What exists
 
@@ -29,25 +29,25 @@ Last reviewed: 2026-12-07
 | --- | --- | --- |
 | `npm run lint` | Passing | ESLint 9 with the Next.js 16 flat configuration and zero warnings. |
 | `npm run typecheck` | Passing | Next route generation and TypeScript complete successfully. |
-| `npm run test:unit` | Passing | 33 suites and 145 deterministic tests pass. |
+| `npm run test:unit` | Passing | 34 suites and 158 deterministic tests pass. |
 | `npm run build` | Passing | Next.js production build completes successfully. |
 | `npm run test:e2e` | Passing | 44 mock-backed Chromium tests pass using a Playwright-managed local server. |
 | `npm audit` | Passing | No known dependency vulnerabilities. |
-| Mongo Playwright integration | Passing | 25 seeded Chromium tests pass against the fresh Atlas cluster; mutations are scoped to reserved fixture IDs and usernames. |
+| Mongo Playwright integration | Ready to schedule | Fixture catalog, confirm-database latch, serial `mongo-chromium` workers, and scoped seed/cleanup are in place. Enable the scheduled workflow with `ENABLE_MONGO_INTEGRATION=true` plus Mongo/AUTH secrets; live runs still require those credentials. |
 
 ## MongoDB Atlas status
 
 - The unrecoverable, auto-paused M0 deployment was replaced with a fresh free `Cluster0` on MongoDB 8.0 in AWS `us-east-1`.
 - Project-level database users and IP access-list entries survived the cluster replacement.
 - Local and deployed Mongo-backed environments now require `MONGODB_DATABASE`, an `AUTH_SECRET` of at least 32 characters, and either `MONGODB_URI` or the separate `MONGODB_USERNAME`, `MONGODB_PASSWORD`, and `MONGODB_CLUSTER_HOST` variables. Old Data API variables are obsolete.
-- `npm run test:e2e:integration` seeds deterministic Playwright-only accounts before running the Mongo-backed browser project. Its cleanup is scoped to the reserved fixture account IDs, and the shared Atlas fixture suite runs serially to avoid cross-test contention.
+- `npm run test:e2e:integration` seeds deterministic Playwright-only accounts from `tests/e2e/mongo-integration-fixtures.json`, refuses to run unless `MONGO_INTEGRATION_CONFIRM_DATABASE` exactly equals `MONGODB_DATABASE`, runs `mongo-chromium` serially, and cleans up only reserved fixture IDs, usernames, and `fixtureKey` rows. See `docs/adr/0012-mongo-playwright-fixture-isolation.md`.
+- `.github/workflows/mongo-integration.yml` is the optional scheduled/manual gate; mock Chromium in `quality-gates.yml` remains the default PR check.
 
 ## Highest-priority stabilization work
 
 1. Finish validating API inputs and define a shared error-response contract.
 2. Separate application commands and persisted records from browser-facing DTOs.
-3. Make the live-Mongo Playwright project safe to run as a scheduled integration gate.
-4. Add Firefox/WebKit coverage after the core product flows stabilize.
+3. Add Firefox/WebKit coverage after the core product flows stabilize.
 
 ## Product/engineering observations
 

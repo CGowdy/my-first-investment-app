@@ -1,0 +1,50 @@
+name: Mongo Integration
+
+on:
+  schedule:
+    # Weekly Monday 14:00 UTC. Enable with repository variable ENABLE_MONGO_INTEGRATION=true
+    # and the Mongo/AUTH secrets documented in README.md.
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+jobs:
+  mongo-integration:
+    if: ${{ vars.ENABLE_MONGO_INTEGRATION == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Mongo Playwright integration
+        run: npm run test:e2e:integration
+        env:
+          CI: true
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          MONGODB_USERNAME: ${{ secrets.MONGODB_USERNAME }}
+          MONGODB_PASSWORD: ${{ secrets.MONGODB_PASSWORD }}
+          MONGODB_CLUSTER_HOST: ${{ secrets.MONGODB_CLUSTER_HOST }}
+          MONGODB_DATABASE: ${{ secrets.MONGODB_DATABASE }}
+          MONGO_INTEGRATION_CONFIRM_DATABASE: ${{ secrets.MONGO_INTEGRATION_CONFIRM_DATABASE }}
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: mongo-playwright-report
+          path: playwright-report/
+          retention-days: 14

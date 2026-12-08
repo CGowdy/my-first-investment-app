@@ -1,44 +1,51 @@
-import dotenv from "dotenv";
 import {MongoClient, ObjectId} from "mongodb";
+import {
+    fixtures,
+    requiredIntegrationEnv,
+    reservedChildIds,
+    reservedUsernames,
+    resolveMongoUri,
+} from "./lib/mongo-integration-env.mjs";
 
-dotenv.config({path: ".env.local"});
-
-const requiredVariables = [
-    "MONGODB_USERNAME",
-    "MONGODB_PASSWORD",
-    "MONGODB_CLUSTER_HOST",
-    "MONGODB_DATABASE",
-];
-
-for (const variable of requiredVariables) {
-    if (!process.env[variable]) {
-        throw new Error(`${variable} is required to clean MongoDB integration fixtures`);
-    }
-}
-
-const username = encodeURIComponent(process.env.MONGODB_USERNAME);
-const password = encodeURIComponent(process.env.MONGODB_PASSWORD);
-const uri = `mongodb+srv://${username}:${password}@${process.env.MONGODB_CLUSTER_HOST}/?appName=Cluster0`;
-const client = new MongoClient(uri);
-const fixtureKey = "playwright-mongo-integration";
-const childIds = [
-    new ObjectId("65ada4aaf492160c42729149").toHexString(),
-    new ObjectId("65ada4aaf492160c4272914a").toHexString(),
-    new ObjectId("65ada4aaf492160c4272914b").toHexString(),
-    new ObjectId("65ada4aaf492160c4272914c").toHexString(),
-];
+const databaseName = requiredIntegrationEnv();
+const client = new MongoClient(resolveMongoUri());
+const childIds = reservedChildIds();
+const reservedIds = [fixtures.parent.id, ...childIds];
 
 try {
-    const database = client.db(process.env.MONGODB_DATABASE);
-    await database.collection("transactions").deleteMany({childId: {$in: childIds}});
-    await database.collection("childaccounts").deleteMany({fixtureKey});
-    await database.collection("users").deleteMany({
+    const database = client.db(databaseName);
+    const users = database.collection("users");
+    const childAccounts = database.collection("childaccounts");
+    const transactions = database.collection("transactions");
+
+    const transactionResult = await transactions.deleteMany({
         $or: [
-            {fixtureKey},
-            {username: "playwright-registered-guardian"},
+            {childId: {$in: childIds}},
+            {actorId: {$in: reservedIds}},
+            {fixtureKey: {$regex: `^${fixtures.fixtureKey}`}},
         ],
     });
-    console.log("MongoDB integration fixtures were removed");
+
+    const childResult = await childAccounts.deleteMany({
+        $or: [
+            {fixtureKey: fixtures.fixtureKey},
+            {_id: {$in: childIds.map((id) => new ObjectId(id))}},
+        ],
+    });
+
+    const userResult = await users.deleteMany({
+        $or: [
+            {fixtureKey: fixtures.fixtureKey},
+            {username: {$in: reservedUsernames()}},
+            {_id: new ObjectId(fixtures.parent.id)},
+            {_id: {$in: childIds}},
+        ],
+    });
+
+    console.log(
+        `MongoDB integration fixtures were removed from ${databaseName}`
+        + ` (users=${userResult.deletedCount}, childaccounts=${childResult.deletedCount}, transactions=${transactionResult.deletedCount})`,
+    );
 } finally {
     await client.close();
 }

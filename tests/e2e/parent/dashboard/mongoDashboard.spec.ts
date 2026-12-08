@@ -1,5 +1,6 @@
 import {expect, test} from '@playwright/test';
-import {configMockEnvironment, configMongoEnvironment, loginAsMockParent, loginAsMongoChild, loginAsMongoParent} from "@playwrightHelpers";
+import {configMongoEnvironment, loginAsMongoParent} from "@playwrightHelpers";
+import {mongoIntegrationGrowthChild} from "../../mongoIntegrationFixtures";
 
 test.describe('Mongo Dashboard', ()=>{  
     test.beforeEach(async ({page}) => {
@@ -20,6 +21,6 @@ test.describe('Mongo Dashboard', ()=>{
     });
     test('should lazily settle elapsed simulated growth', async ({page}) => {
         await expect(page.getByText('Growth Child')).toBeVisible();
-        await expect(page.getByTestId('child-balance-65ada4aaf492160c4272914c')).toHaveText('1004.12');
+        await expect(page.getByTestId(`child-balance-${mongoIntegrationGrowthChild.id}`)).toHaveText('1004.12');
     });
 });
