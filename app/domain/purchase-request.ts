@@ -1,17 +1,17 @@
 import type {ChildAccount} from "@models/child-account";
-import {ApprovalStatus, type Transaction} from "@models/transaction";
+import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {createLedgerBalances} from "./ledger-entry";
 
 export type ApprovalFailure = "INVALID_REQUEST" | "INVALID_TRANSITION" | "INSUFFICIENT_BALANCE";
 
 export type ApprovalDecision =
-    | {ok: true; transaction: Transaction; balance: number}
+    | {ok: true; transaction: TransactionRecord; balance: number}
     | {ok: false; reason: ApprovalFailure};
 
 export type DenialFailure = "INVALID_REQUEST" | "INVALID_TRANSITION";
 
 export type DenialDecision =
-    | {ok: true; transaction: Transaction}
+    | {ok: true; transaction: TransactionRecord}
     | {ok: false; reason: DenialFailure};
 
 export type PurchaseRequestCommand = {
@@ -48,7 +48,7 @@ export function parsePurchaseRequestBody(value: unknown): PurchaseRequestBody | 
  * Pending purchase requests are proposals. They must not carry ledger before/after
  * balances; those are recorded only when a guardian approves and the balance changes.
  */
-export function createPurchaseRequest(command: PurchaseRequestCommand): Transaction | null {
+export function createPurchaseRequest(command: PurchaseRequestCommand): TransactionRecord | null {
     const reason = command.reason.trim();
     if (
         !Number.isFinite(command.amount)
@@ -72,7 +72,7 @@ export function createPurchaseRequest(command: PurchaseRequestCommand): Transact
 }
 
 export function approvePurchaseRequest(
-    request: Transaction,
+    request: TransactionRecord,
     child: ChildAccount,
     guardianId: string,
     approvedAt: Date,
@@ -105,7 +105,7 @@ export function approvePurchaseRequest(
 }
 
 export function denyPurchaseRequest(
-    request: Transaction,
+    request: TransactionRecord,
     guardianId: string,
     deniedAt: Date,
 ): DenialDecision {

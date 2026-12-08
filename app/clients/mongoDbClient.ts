@@ -1,10 +1,14 @@
 import IClient from "@models/client";
 import type {AuthenticatedAccount, GuardianRegistrationData, LoginData} from "@models/auth";
+import type {CreateChildAccountCommand, UpdateChildAccountCommand} from "@models/commands/child-account";
+import type {
+    CreatePurchaseRequestCommand,
+    DecidePurchaseRequestCommand,
+} from "@models/commands/purchase-request";
+import type {TransactionDto} from "@models/dto/transaction";
 import {Option} from "@models/option";
-import {ChildAccount, CreateChildAccountInput} from "@models/child-account";
-import type {UpdateChildAccountInput} from "@models/child-account-profile";
+import {ChildAccount} from "@models/child-account";
 import type {ChildReport} from "@models/child-report";
-import {Transaction} from "@models/transaction";
 import {readApiErrorMessage} from "./read-api-error";
 
 type DeleteChildAccountResponse = {deletedCount: number};
@@ -50,7 +54,7 @@ export default class MongoDbClient implements IClient {
         await fetch(`/api/auth`, {method: "DELETE"});
     }
 
-    async addChildUser(childData: CreateChildAccountInput, options?: Option | undefined): Promise<ChildAccount | null> {
+    async addChildUser(childData: CreateChildAccountCommand, options?: Option | undefined): Promise<ChildAccount | null> {
         const response = await fetch("/api/childaccount", {
             method: "POST",
             body: JSON.stringify(childData),
@@ -61,7 +65,7 @@ export default class MongoDbClient implements IClient {
         return await response.json() as ChildAccount;
     }
 
-    async updateChildAccount(childId: string, childData: UpdateChildAccountInput): Promise<ChildAccount> {
+    async updateChildAccount(childId: string, childData: UpdateChildAccountCommand): Promise<ChildAccount> {
         const response = await fetch(`/api/childaccount/${childId}`, {
             method: "PATCH",
             body: JSON.stringify(childData),
@@ -103,35 +107,37 @@ export default class MongoDbClient implements IClient {
         }
     }
 
-    sendRequest(newRequest: Transaction, options?: Option | undefined): Promise<Transaction[]> {
-            const response = this.post<Transaction[]>(`/api/childaccount/${newRequest.childId}/transactions`, newRequest);
-            return response as Promise<Transaction[]>;
+    sendRequest(command: CreatePurchaseRequestCommand, options?: Option | undefined): Promise<TransactionDto[]> {
+        const response = this.post<TransactionDto[]>(
+            `/api/childaccount/${command.childId}/transactions`,
+            {amount: command.amount, reason: command.reason},
+        );
+        return response as Promise<TransactionDto[]>;
     }
 
-    getPendingRequestsForChild(userId: string, options?: Option | undefined): Promise<Transaction[]> {
-        const response = this.get<Transaction[]>(`/api/childaccount/${userId}/transactions`);
-        return response as Promise<Transaction[]>;
+    getPendingRequestsForChild(userId: string, options?: Option | undefined): Promise<TransactionDto[]> {
+        const response = this.get<TransactionDto[]>(`/api/childaccount/${userId}/transactions`);
+        return response as Promise<TransactionDto[]>;
     }
 
-    getPendingRequestsForParent(parentUserId: string, options?: Option): Promise<Transaction[]> {
-        const response = this.get<Transaction[]>(`/api/parent/${parentUserId}/transactions`);
-        return response as Promise<Transaction[]>;
+    getPendingRequestsForParent(parentUserId: string, options?: Option): Promise<TransactionDto[]> {
+        const response = this.get<TransactionDto[]>(`/api/parent/${parentUserId}/transactions`);
+        return response as Promise<TransactionDto[]>;
     }
 
-    async approveRequest(transaction: Transaction, options?: Option | undefined): Promise<Transaction[]> {
-        const response = await fetch(`/api/transactions/${transaction._id}/approve`, {
+    async approveRequest(command: DecidePurchaseRequestCommand, options?: Option | undefined): Promise<TransactionDto[]> {
+        const response = await fetch(`/api/transactions/${command.requestId}/approve`, {
             method: "POST",
-            body: JSON.stringify(transaction),
         });
         if (!response.ok) {
             throw new Error(await readApiErrorMessage(response, "Unable to approve request"));
         }
-        return await response.json() as Transaction[];
+        return await response.json() as TransactionDto[];
     }
 
-    rejectRequest(transaction: Transaction, options?: Option | undefined): Promise<Transaction[]> {
-        const response = this.post<Transaction[]>(`/api/transactions/${transaction._id}/deny`, transaction);
-        return response as Promise<Transaction[]>;
+    rejectRequest(command: DecidePurchaseRequestCommand, options?: Option | undefined): Promise<TransactionDto[]> {
+        const response = this.post<TransactionDto[]>(`/api/transactions/${command.requestId}/deny`, {});
+        return response as Promise<TransactionDto[]>;
     }
 
     async adjustBalance(childUserId: string, adjustment: number, options?: Option | undefined): Promise<ChildAccount> {

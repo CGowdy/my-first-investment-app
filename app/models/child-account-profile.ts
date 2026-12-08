@@ -1,6 +1,6 @@
-export interface UpdateChildAccountInput {
-    displayName: string;
-    username: string;
-    password?: string;
-    interest: number;
-}
+import type {UpdateChildAccountCommand} from "@models/commands/child-account";
+
+/** @deprecated Prefer UpdateChildAccountCommand. */
+export type UpdateChildAccountInput = UpdateChildAccountCommand;
+
+export type {UpdateChildAccountCommand};

@@ -171,11 +171,6 @@ describe("MockClient growth accrual", () => {
                 amount: 12,
                 reason: "Markers",
                 childId: "2",
-                date: new Date("2020-01-01T00:00:00.000Z"),
-                approved: ApprovalStatus.Approved,
-                originalBalance: 999,
-                finalBalance: 1,
-                actorId: "attacker",
             });
 
             expect(pending).toHaveLength(1);
@@ -208,14 +203,7 @@ describe("MockClient growth accrual", () => {
         });
 
         try {
-            await client.rejectRequest({
-                _id: "deny-request",
-                amount: 8,
-                childId: "2",
-                reason: "Decline me",
-                approved: ApprovalStatus.Pending,
-                date: new Date("2026-01-01T00:00:00.000Z"),
-            });
+            await client.rejectRequest({requestId: "deny-request"});
 
             expect(mockRequests.find(request => request._id === "deny-request")).toMatchObject({
                 approved: ApprovalStatus.Rejected,

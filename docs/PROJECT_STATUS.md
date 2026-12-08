@@ -45,7 +45,7 @@ Last reviewed: 2026-12-08
 
 ## Highest-priority stabilization work
 
-1. Separate application commands and persisted records from browser-facing DTOs.
+1. Extend command / record / DTO separation beyond the purchase-request slice (child-account and auth surfaces still share record-shaped types with the browser).
 2. Add Firefox/WebKit coverage after the core product flows stabilize.
 
 ## Product/engineering observations
@@ -60,6 +60,7 @@ Last reviewed: 2026-12-08
 - Purchase-request approval uses one shared domain decision for mock and Mongo paths, records the approving guardian and time, conditionally transitions a pending request, and updates its before/after ledger values and child balance in one MongoDB transaction. The browser no longer receives a generic balance-overwrite operation.
 - Purchase-request approval and denial responses refresh the guardian's family-wide pending queue, so acting on one child's request cannot hide a sibling's requests until the next login.
 - Purchase-request creation and denial use shared domain decisions for mock and Mongo paths. Creation ignores browser-supplied balance fields; denial records the guardian and time without writing ledger balances.
+- Purchase-request browser traffic uses intent **commands** (`CreatePurchaseRequestCommand`, `DecidePurchaseRequestCommand`) and **TransactionDto** responses; persisted ledger rows are `TransactionRecord`. Mock and Mongo clients share that `IClient` surface. See `docs/adr/0014-commands-records-dtos.md`.
 - Parent balance adjustments use one shared domain decision for mock and Mongo paths and atomically write the audited ledger entry with the resulting child balance. The API now identifies the adjusted child explicitly in its route.
 - Child provisioning rejects duplicate usernames and atomically creates the child profile, login identity, and audited opening-balance entry.
 - Child profile editing checks guardian ownership, settles pending growth under the previous interest rate, preserves an omitted password, hashes replacements server-side, and atomically keeps the login identity and child profile in sync. Balance edits derive an audited adjustment from the authoritative settled balance rather than directly overwriting it or trusting a stale browser-side delta.

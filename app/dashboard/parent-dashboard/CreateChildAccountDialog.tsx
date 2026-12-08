@@ -2,7 +2,8 @@ import React, {useContext, useState} from "react";
 import {Dialog} from "@headlessui/react";
 import Button from "@components/button/Button";
 import LabelledInput from "@components/LabeledInput";
-import {ChildAccount, CreateChildAccountInput} from "@models/child-account";
+import {ChildAccount} from "@models/child-account";
+import type {CreateChildAccountCommand} from "@models/commands/child-account";
 import {ClientContext} from "@contexts/ClientContext";
 
 interface CreateChildAccountDialogProps {
@@ -13,7 +14,7 @@ interface CreateChildAccountDialogProps {
 
 export const CreateChildAccountDialog: React.FC<CreateChildAccountDialogProps> = ({isOpen, onRequestClose, onCreateChildAccount}) => {
     const [error, setError] = useState("");
-    const [childAccountForm, setChildAccountForm] = useState<CreateChildAccountInput>({
+    const [childAccountForm, setChildAccountForm] = useState<CreateChildAccountCommand>({
         displayName: "",
         username: "",
         password: "",
@@ -27,7 +28,7 @@ export const CreateChildAccountDialog: React.FC<CreateChildAccountDialogProps> =
     }
     const handleOnCreate = async () => {
         setError("");
-        const child: CreateChildAccountInput = {
+        const child: CreateChildAccountCommand = {
             displayName: childAccountForm.displayName,
             username: childAccountForm.username,
             password: childAccountForm.password,

@@ -1,9 +1,16 @@
 import type {AuthenticatedAccount, GuardianRegistrationData, LoginData} from "@models/auth";
+import type {
+    CreateChildAccountCommand,
+    UpdateChildAccountCommand,
+} from "@models/commands/child-account";
+import type {
+    CreatePurchaseRequestCommand,
+    DecidePurchaseRequestCommand,
+} from "@models/commands/purchase-request";
+import type {TransactionDto} from "@models/dto/transaction";
 import {Option} from "@models/option";
-import {ChildAccount, CreateChildAccountInput} from "@models/child-account";
-import type {UpdateChildAccountInput} from "@models/child-account-profile";
+import {ChildAccount} from "@models/child-account";
 import type {ChildReport} from "@models/child-report";
-import {Transaction} from "@models/transaction";
 
 export default interface IClient {
     auth(userData: LoginData, options?:Option): Promise<AuthenticatedAccount | null>;
@@ -12,19 +19,19 @@ export default interface IClient {
     logout(): Promise<void>;
 
     //Child CRUD
-    addChildUser(childData: CreateChildAccountInput, options?:Option): Promise<ChildAccount | null>;
-    updateChildAccount(childId: string, childData: UpdateChildAccountInput, options?:Option): Promise<ChildAccount>;
+    addChildUser(childData: CreateChildAccountCommand, options?:Option): Promise<ChildAccount | null>;
+    updateChildAccount(childId: string, childData: UpdateChildAccountCommand, options?:Option): Promise<ChildAccount>;
     deleteChildAccount(childId: string, options?:Option): Promise<void>;
     getChildAccount(childUserId: string): Promise<ChildAccount>;
     getChildAccounts(parentId: string, options?:Option): Promise<ChildAccount[]|null>;
     getChildReport(childUserId: string): Promise<ChildReport>;
 
-    //Transaction CRUD
-    sendRequest(newRequest: Transaction, options?:Option): Promise<Transaction[]>;
-    getPendingRequestsForChild(childUserId: string, options?:Option): Promise<Transaction[]>;
-    getPendingRequestsForParent(parentUserId: string, options?:Option): Promise<Transaction[]>;
-    approveRequest(transaction: Transaction, options?:Option): Promise<Transaction[]>;
-    rejectRequest(transaction: Transaction, options?:Option): Promise<Transaction[]>;
+    // Purchase-request commands (intent only) and TransactionDto responses
+    sendRequest(command: CreatePurchaseRequestCommand, options?:Option): Promise<TransactionDto[]>;
+    getPendingRequestsForChild(childUserId: string, options?:Option): Promise<TransactionDto[]>;
+    getPendingRequestsForParent(parentUserId: string, options?:Option): Promise<TransactionDto[]>;
+    approveRequest(command: DecidePurchaseRequestCommand, options?:Option): Promise<TransactionDto[]>;
+    rejectRequest(command: DecidePurchaseRequestCommand, options?:Option): Promise<TransactionDto[]>;
     adjustBalance(childUserId: string, adjustment: number, options?:Option): Promise<ChildAccount>;
     setBalance(childUserId: string, balance: number, options?:Option): Promise<ChildAccount>;
 
