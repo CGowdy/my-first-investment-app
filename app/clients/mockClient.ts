@@ -1,16 +1,24 @@
 import IClient from '@models/client';
-import type {AuthenticatedAccount, GuardianRegistrationData, LoginData} from "@models/auth";
-import type {CreateChildAccountCommand, UpdateChildAccountCommand} from "@models/commands/child-account";
+import type {AuthenticatedAccount, LoginCommand, RegisterGuardianCommand} from "@models/auth";
+import type {
+    AdjustChildBalanceCommand,
+    CreateChildAccountCommand,
+    SetChildBalanceCommand,
+    UpdateChildAccountCommand,
+} from "@models/commands/child-account";
 import type {
     CreatePurchaseRequestCommand,
     DecidePurchaseRequestCommand,
 } from "@models/commands/purchase-request";
+import type {ChildAccountDto} from "@models/dto/child-account";
 import type {TransactionDto} from "@models/dto/transaction";
-import {ChildAccount} from "@models/child-account";
 import type {ChildReport} from "@models/child-report";
+import {createGuardianAccountDto, toGuardianAccountDto} from "@models/mappers/auth";
+import {createChildAccountDto, toChildAccountDto, toChildAccountDtoList} from "@models/mappers/child-account";
 import {toTransactionDtoList} from "@models/mappers/transaction";
-import {IUser} from "@models/user";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
+import type {UserRecord} from "@models/records/user";
 import {Option} from "@models/option";
 import {guid} from '../helper-functions';
 import {compare, hash} from "bcryptjs";
@@ -24,7 +32,7 @@ import {createLedgerBalances} from "../domain/ledger-entry";
 import {parseGuardianRegistration} from "../domain/guardian-registration";
 
 
-type MockUser = IUser & {passwordHash: string};
+type MockUser = UserRecord;
 
 const mockPasswordHash = "$2b$12$198GTcO3AK1lq.dt7ZNZV.gdHaOlhOB23msT2Ga0MwALWj2WhdDFm";
 const manualTestPasswordHash = "$2b$12$5mTxvwSKsTjEB1FtLcp.EOy5F4OKTNqCVDfXaD5p0MT9/EEtMO.Mu";
@@ -33,7 +41,7 @@ const demoSessionStorageKey = "my-first-investment-demo-session-v2";
 
 type MockState = {
     users: MockUser[];
-    children: ChildAccount[];
+    children: ChildAccountRecord[];
     requests: TransactionRecord[];
 };
 
@@ -116,7 +124,7 @@ function loadStoredState(): MockState | null {
 
 const initialState = loadStoredState() ?? createInitialState();
 
-export const mockChildren: ChildAccount[] = initialState.children;
+export const mockChildren: ChildAccountRecord[] = initialState.children;
 export const mockUsers: MockUser[] = initialState.users;
 export const mockRequests: TransactionRecord[] = initialState.requests;
 
@@ -137,22 +145,63 @@ function loadStoredSession(): AuthenticatedAccount | null {
     try {
         const rawSession = storage()?.getItem(demoSessionStorageKey);
         if (!rawSession) return null;
-        const session = JSON.parse(rawSession) as AuthenticatedAccount;
-        if ("balanceLastUpdated" in session && session.balanceLastUpdated) {
-            session.balanceLastUpdated = new Date(session.balanceLastUpdated);
+        const parsed = JSON.parse(rawSession) as Record<string, unknown>;
+        // Rebuild through DTO builders so stored extras (e.g. passwordHash) cannot re-enter session state.
+        if (parsed.isChildAccount) {
+            if (
+                typeof parsed.username !== "string"
+                || typeof parsed.displayName !== "string"
+                || typeof parsed.parentId !== "string"
+                || typeof parsed.balance !== "number"
+                || typeof parsed.interest !== "number"
+                || parsed.balanceLastUpdated === undefined
+                || parsed.balanceLastUpdated === null
+            ) {
+                return null;
+            }
+            const balanceLastUpdated = new Date(parsed.balanceLastUpdated as string | number | Date);
+            if (Number.isNaN(balanceLastUpdated.getTime())) return null;
+            return createChildAccountDto({
+                _id: typeof parsed._id === "string" ? parsed._id : undefined,
+                username: parsed.username,
+                displayName: parsed.displayName,
+                parentId: parsed.parentId,
+                balance: parsed.balance,
+                balanceLastUpdated,
+                interest: parsed.interest,
+            });
         }
-        return session;
+        if (typeof parsed.username !== "string" || typeof parsed.displayName !== "string") return null;
+        return createGuardianAccountDto({
+            _id: typeof parsed._id === "string" ? parsed._id : undefined,
+            username: parsed.username,
+            displayName: parsed.displayName,
+            isChildAccount: false,
+        });
     } catch {
         return null;
     }
 }
 
-function settleMockChildGrowth(child: ChildAccount, asOf: Date, checkpointIfZero = false): ChildAccount {
+function canAccessMockChild(
+    session: AuthenticatedAccount | null,
+    child: ChildAccountRecord,
+): boolean {
+    if (!session?._id) return false;
+    if (session.isChildAccount) return session._id === child._id;
+    return child.parentId === session._id;
+}
+
+function canManageMockFamily(session: AuthenticatedAccount | null, familyId: string): boolean {
+    return Boolean(session?._id && !session.isChildAccount && session._id === familyId);
+}
+
+function settleMockChildGrowth(child: ChildAccountRecord, asOf: Date, checkpointIfZero = false): ChildAccountRecord {
     const decision = createGrowthAccrual(child, asOf, {checkpointIfZero});
     return applyMockGrowthDecision(child, decision);
 }
 
-function applyMockGrowthDecision(child: ChildAccount, decision: GrowthAccrualDecision): ChildAccount {
+function applyMockGrowthDecision(child: ChildAccountRecord, decision: GrowthAccrualDecision): ChildAccountRecord {
     if (decision.account !== child) Object.assign(child, decision.account);
     if (decision.transaction) mockRequests.push({...decision.transaction, _id: guid()});
     persistMockState();
@@ -162,7 +211,7 @@ function applyMockGrowthDecision(child: ChildAccount, decision: GrowthAccrualDec
 export default class MockClient implements IClient {
     private session: AuthenticatedAccount | null = loadStoredSession();
 
-    async registerGuardian(value: GuardianRegistrationData): Promise<AuthenticatedAccount> {
+    async registerGuardian(value: RegisterGuardianCommand): Promise<AuthenticatedAccount> {
         const registration = parseGuardianRegistration(value);
         if (!registration) throw new Error("Enter a username, display name, and non-empty password");
         if (mockUsers.some(user => user.username === registration.username)) {
@@ -178,20 +227,23 @@ export default class MockClient implements IClient {
         };
         mockUsers.push(guardian);
         persistMockState();
-        const {passwordHash: _passwordHash, ...safeAccount} = guardian;
-        this.session = safeAccount;
+        this.session = toGuardianAccountDto(guardian);
         persistSession(this.session);
-        return safeAccount;
+        return this.session;
     }
 
-    async auth(userData: LoginData): Promise<AuthenticatedAccount | null> {
-        const user = mockUsers.find(user => user.username === userData.username);
+    async auth(userData: LoginCommand): Promise<AuthenticatedAccount | null> {
+        const user = mockUsers.find(candidate => candidate.username === userData.username);
         if (!user || !await compare(userData.password, user.passwordHash)) return null;
-        const child = mockChildren.find(child => child.username === userData.username);
-        if (child) settleMockChildGrowth(child, new Date());
-        const authenticated = {...user, ...child};
-        const {passwordHash: _passwordHash, ...safeAccount} = authenticated;
-        this.session = safeAccount;
+        // Mirror POST /api/auth: role comes from UserRecord.isChildAccount; child binds by _id.
+        if (user.isChildAccount) {
+            const child = mockChildren.find(candidate => candidate._id === user._id);
+            if (!child) return null;
+            settleMockChildGrowth(child, new Date());
+            this.session = toChildAccountDto(child);
+        } else {
+            this.session = toGuardianAccountDto(user);
+        }
         persistSession(this.session);
         return this.session;
     }
@@ -199,7 +251,7 @@ export default class MockClient implements IClient {
     getSession(): Promise<AuthenticatedAccount | null> {
         if (this.session?.isChildAccount && this.session._id) {
             const child = mockChildren.find(candidate => candidate._id === this.session?._id);
-            if (child) this.session = {...this.session, ...settleMockChildGrowth(child, new Date())};
+            if (child) this.session = toChildAccountDto(settleMockChildGrowth(child, new Date()));
         }
         return Promise.resolve(this.session);
     }
@@ -224,7 +276,7 @@ export default class MockClient implements IClient {
     }
 
     //Child CRUD
-    async addChildUser(childData: CreateChildAccountCommand): Promise<ChildAccount| null> {
+    async addChildUser(childData: CreateChildAccountCommand): Promise<ChildAccountDto | null> {
         if (!this.session?._id || this.session.isChildAccount) throw new Error("Guardian access required");
         const requestData = parseCreateChildAccount(childData);
         if (!requestData) throw new Error("Invalid child account");
@@ -246,10 +298,10 @@ export default class MockClient implements IClient {
         mockChildren.push(records.childAccount);
         mockRequests.push({...records.openingTransaction, _id: guid()});
         persistMockState();
-        return records.childAccount;
+        return toChildAccountDto(records.childAccount);
     }
 
-    async updateChildAccount(childId: string, childData: UpdateChildAccountCommand): Promise<ChildAccount> {
+    async updateChildAccount(childId: string, childData: UpdateChildAccountCommand): Promise<ChildAccountDto> {
         const child = mockChildren.find(candidate => candidate._id === childId);
         if (!child || !this.session?._id || this.session.isChildAccount || child.parentId !== this.session._id) {
             throw new Error("Child account not found");
@@ -272,13 +324,16 @@ export default class MockClient implements IClient {
         const settledChild = settleMockChildGrowth(child, new Date(), true);
         Object.assign(child, applyChildAccountProfileUpdate(settledChild, update));
         persistMockState();
-        return child;
+        return toChildAccountDto(child);
     }
 
-    getChildAccounts(parentId: string): Promise<ChildAccount[]|null> {
-        return Promise.resolve(mockChildren
+    getChildAccounts(parentId: string): Promise<ChildAccountDto[] | null> {
+        if (!canManageMockFamily(this.session, parentId)) {
+            return Promise.resolve(null);
+        }
+        return Promise.resolve(toChildAccountDtoList(mockChildren
             .filter(child => child.parentId === parentId)
-            .map(child => settleMockChildGrowth(child, new Date())));
+            .map(child => settleMockChildGrowth(child, new Date()))));
     }
 
     deleteChildAccount(childId: string): Promise<void> {
@@ -412,25 +467,28 @@ export default class MockClient implements IClient {
         });
     }
 
-    getChildAccount(childUserId: string): Promise<ChildAccount> {
+    getChildAccount(childUserId: string): Promise<ChildAccountDto> {
         return new Promise((resolve, reject) => {
-            const child = mockChildren.find(child => child._id === childUserId);
-            if (child) resolve(settleMockChildGrowth(child, new Date()));
-            else reject(new Error(`Child with id ${childUserId} not found`));
+            const child = mockChildren.find(candidate => candidate._id === childUserId);
+            if (!child || !canAccessMockChild(this.session, child)) {
+                reject(new Error(`Child with id ${childUserId} not found`));
+                return;
+            }
+            resolve(toChildAccountDto(settleMockChildGrowth(child, new Date())));
         });
     }
 
-    adjustBalance(childUserId: string, adjustment: number, options?: Option): Promise<ChildAccount> {
+    adjustBalance(command: AdjustChildBalanceCommand, options?: Option): Promise<ChildAccountDto> {
         return new Promise((resolve, reject) => {
             if (options?.error) reject(new Error(options.error));
-            const child = mockChildren.find(child => child._id === childUserId);
+            const child = mockChildren.find(child => child._id === command.childId);
             if (!child || !this.session?._id || this.session.isChildAccount || child.parentId !== this.session._id) {
-                reject(new Error(`Child with id ${childUserId} not found`));
+                reject(new Error(`Child with id ${command.childId} not found`));
                 return;
             }
             const recordedAt = new Date();
             const growth = createGrowthAccrual(child, recordedAt, {checkpointIfZero: true});
-            const decision = createBalanceAdjustment(growth.account, childUserId, adjustment, this.session._id, recordedAt);
+            const decision = createBalanceAdjustment(growth.account, command.childId, command.amount, this.session._id, recordedAt);
             if (!decision.ok) {
                 reject(new Error(decision.reason === "INSUFFICIENT_BALANCE"
                     ? "Adjustment cannot make the balance negative"
@@ -441,7 +499,7 @@ export default class MockClient implements IClient {
             mockRequests.push({...decision.transaction, _id: guid()});
             child.balance = decision.balance;
             persistMockState();
-            resolve(child);
+            resolve(toChildAccountDto(child));
         })
     }
 
@@ -456,18 +514,18 @@ export default class MockClient implements IClient {
         return Promise.resolve(buildChildReport(mockRequests.filter(request => request.childId === childUserId)));
     }
 
-    async setBalance(childUserId: string, balance: number, options?: Option): Promise<ChildAccount> {
-        if (!Number.isFinite(balance) || balance < 0 || balance > 1_000_000_000) {
+    async setBalance(command: SetChildBalanceCommand, options?: Option): Promise<ChildAccountDto> {
+        if (!Number.isFinite(command.targetBalance) || command.targetBalance < 0 || command.targetBalance > 1_000_000_000) {
             throw new Error("Balance must be a non-negative number");
         }
-        const child = mockChildren.find(candidate => candidate._id === childUserId);
+        const child = mockChildren.find(candidate => candidate._id === command.childId);
         if (!child || !this.session?._id || this.session.isChildAccount || child.parentId !== this.session._id) {
-            throw new Error(`Child with id ${childUserId} not found`);
+            throw new Error(`Child with id ${command.childId} not found`);
         }
         const settledChild = settleMockChildGrowth(child, new Date(), true);
-        const adjustment = balance - settledChild.balance;
-        if (adjustment === 0) return settledChild;
-        return this.adjustBalance(childUserId, adjustment, options);
+        const adjustment = command.targetBalance - settledChild.balance;
+        if (adjustment === 0) return toChildAccountDto(settledChild);
+        return this.adjustBalance({childId: command.childId, amount: adjustment}, options);
     }
 
 }

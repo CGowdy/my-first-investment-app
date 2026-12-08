@@ -2,14 +2,14 @@ import React, {useContext, useState} from "react";
 import {Dialog} from "@headlessui/react";
 import Button from "@components/button/Button";
 import LabelledInput from "@components/LabeledInput";
-import {ChildAccount} from "@models/child-account";
+import type {ChildAccountDto} from "@models/dto/child-account";
 import type {CreateChildAccountCommand} from "@models/commands/child-account";
 import {ClientContext} from "@contexts/ClientContext";
 
 interface CreateChildAccountDialogProps {
     isOpen: boolean;
     onRequestClose: () => void;
-    onCreateChildAccount: (child: ChildAccount) => void;
+    onCreateChildAccount: (child: ChildAccountDto) => void;
 }
 
 export const CreateChildAccountDialog: React.FC<CreateChildAccountDialogProps> = ({isOpen, onRequestClose, onCreateChildAccount}) => {

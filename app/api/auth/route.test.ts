@@ -1,7 +1,7 @@
 /** @jest-environment node */
 
 import type {ClientSession} from "mongodb";
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import type {StoredUser} from "../../server/auth/types";
 import {findById, findOne, withMongoTransaction} from "@server/database/mongodb";
 import {verifyPassword} from "../../server/auth/password";
@@ -44,7 +44,7 @@ const childUser: StoredUser = {
     passwordHash: "hash",
     isChildAccount: true,
 };
-const child: ChildAccount = {
+const child: ChildAccountRecord = {
     _id: "child-1",
     username: "kid",
     displayName: "Kid",
@@ -62,6 +62,11 @@ function login(username: string): Request {
     });
 }
 
+function expectNoCredentials(body: unknown) {
+    expect(body).not.toHaveProperty("password");
+    expect(body).not.toHaveProperty("passwordHash");
+}
+
 describe("authentication growth settlement", () => {
     beforeEach(() => {
         jest.resetAllMocks();
@@ -74,6 +79,7 @@ describe("authentication growth settlement", () => {
         mockedFindOne.mockResolvedValue({document: guardian});
 
         const response = await POST(login("guardian"));
+        const body = await response.json();
 
         expect(response.status).toBe(200);
         expect(mockedWithMongoTransaction).not.toHaveBeenCalled();
@@ -82,6 +88,13 @@ describe("authentication growth settlement", () => {
             familyId: "guardian-1",
             role: "guardian",
         });
+        expect(body).toMatchObject({
+            _id: "guardian-1",
+            username: "guardian",
+            displayName: "Guardian",
+            isChildAccount: false,
+        });
+        expectNoCredentials(body);
     });
 
     it("settles a child account before creating its session response", async () => {
@@ -90,6 +103,7 @@ describe("authentication growth settlement", () => {
             .mockResolvedValueOnce({document: child});
 
         const response = await POST(login("kid"));
+        const body = await response.json();
 
         expect(response.status).toBe(200);
         expect(mockedSettleChildGrowth).toHaveBeenCalledWith(child, expect.any(Date), databaseSession);
@@ -98,7 +112,8 @@ describe("authentication growth settlement", () => {
             familyId: "guardian-1",
             role: "child",
         });
-        await expect(response.json()).resolves.toMatchObject({balance: 101});
+        expect(body).toMatchObject({balance: 101, parentId: "guardian-1", isChildAccount: true});
+        expectNoCredentials(body);
     });
 
     it("never promotes a child login when its profile cannot be loaded", async () => {
@@ -121,9 +136,28 @@ describe("authentication growth settlement", () => {
             .mockResolvedValueOnce({document: child});
 
         const response = await GET();
+        const body = await response.json();
 
         expect(response.status).toBe(200);
         expect(mockedSettleChildGrowth).toHaveBeenCalledWith(child, expect.any(Date), databaseSession);
-        await expect(response.json()).resolves.toMatchObject({balance: 101});
+        expect(body).toMatchObject({balance: 101, isChildAccount: true});
+        expectNoCredentials(body);
+    });
+
+    it("restores a guardian session without credential fields", async () => {
+        mockedReadSession.mockResolvedValue({userId: "guardian-1", familyId: "guardian-1", role: "guardian"});
+        mockedFindById.mockResolvedValueOnce({document: guardian});
+
+        const response = await GET();
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body).toMatchObject({
+            _id: "guardian-1",
+            username: "guardian",
+            displayName: "Guardian",
+            isChildAccount: false,
+        });
+        expectNoCredentials(body);
     });
 });

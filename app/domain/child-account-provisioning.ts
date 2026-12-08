@@ -1,6 +1,7 @@
-import type {ChildAccount, CreateChildAccountInput} from "@models/child-account";
-import {ApprovalStatus, type Transaction} from "@models/transaction";
-import type {StoredUser} from "../server/auth/types";
+import type {CreateChildAccountCommand} from "@models/commands/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
+import type {UserRecord} from "@models/records/user";
+import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {createLedgerBalances} from "./ledger-entry";
 import {isValidPrototypePassword} from "./prototype-password-policy";
 
@@ -15,7 +16,7 @@ export interface ChildAccountProvisioningCommand {
     createdAt: Date;
 }
 
-export function parseCreateChildAccount(value: unknown): CreateChildAccountInput | null {
+export function parseCreateChildAccount(value: unknown): CreateChildAccountCommand | null {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
     const input = value as Record<string, unknown>;
     const username = typeof input.username === "string" ? input.username.trim() : "";
@@ -28,15 +29,15 @@ export function parseCreateChildAccount(value: unknown): CreateChildAccountInput
         || typeof input.interest !== "number" || !Number.isFinite(input.interest) || input.interest < 0 || input.interest > 100
     ) return null;
 
-    return {username, password: input.password, displayName, balance: input.balance, interest: input.interest};
+    return {username, password: input.password as string, displayName, balance: input.balance, interest: input.interest};
 }
 
 export function createChildAccountRecords(command: ChildAccountProvisioningCommand): {
-    childAccount: ChildAccount;
-    user: StoredUser;
-    openingTransaction: Transaction;
+    childAccount: ChildAccountRecord;
+    user: UserRecord;
+    openingTransaction: TransactionRecord;
 } {
-    const childAccount: ChildAccount = {
+    const childAccount: ChildAccountRecord = {
         _id: command.childId,
         username: command.username,
         displayName: command.displayName,

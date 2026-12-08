@@ -1,4 +1,4 @@
-import {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {
     Collection,
     ensureUserUsernameUniqueIndex,
@@ -29,7 +29,7 @@ export const GET = async (_req: Request, {params}: {params: Promise<{id: string}
 
         const {id} = await params;
         const result = await withMongoTransaction(async databaseSession => {
-            const childAccount = (await findById<ChildAccount>(Collection.ChildAccounts, id, databaseSession))?.document;
+            const childAccount = (await findById<ChildAccountRecord>(Collection.ChildAccounts, id, databaseSession))?.document;
             if (!childAccount || !canAccessChild(session, childAccount)) return null;
             return settleChildGrowth(childAccount, new Date(), databaseSession);
         });
@@ -37,7 +37,7 @@ export const GET = async (_req: Request, {params}: {params: Promise<{id: string}
             return notFoundError("Child account not found");
         }
 
-        return Response.json(result);
+        return Response.json(toAuthenticatedChildAccount(result));
     } catch {
         return serverError("Unable to load child account");
     }
@@ -56,7 +56,7 @@ export const PATCH = async (req: Request, {params}: {params: Promise<{id: string
         await ensureUserUsernameUniqueIndex();
         const {id} = await params;
         const updatedChild = await withMongoTransaction(async databaseSession => {
-            const child = (await findById<ChildAccount>(Collection.ChildAccounts, id, databaseSession))?.document;
+            const child = (await findById<ChildAccountRecord>(Collection.ChildAccounts, id, databaseSession))?.document;
             if (!child || !canManageChild(session, child)) return null;
 
             const settledChild = await settleChildGrowth(child, new Date(), databaseSession, {checkpointIfZero: true});

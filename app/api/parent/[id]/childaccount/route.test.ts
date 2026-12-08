@@ -1,7 +1,7 @@
 /** @jest-environment node */
 
 import type {ClientSession} from "mongodb";
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {findMany, withMongoTransaction} from "@server/database/mongodb";
 import {readSession} from "../../../../server/auth/session";
 import {settleChildGrowth} from "../../../../server/growth/settle-child-growth";
@@ -20,7 +20,7 @@ const mockedWithMongoTransaction = jest.mocked(withMongoTransaction);
 const mockedReadSession = jest.mocked(readSession);
 const mockedSettleChildGrowth = jest.mocked(settleChildGrowth);
 const databaseSession = {} as ClientSession;
-const child: ChildAccount = {
+const child: ChildAccountRecord = {
     _id: "child-1",
     username: "kid",
     displayName: "Kid",

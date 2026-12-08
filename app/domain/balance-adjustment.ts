@@ -1,9 +1,9 @@
-import type {ChildAccount} from "@models/child-account";
-import {ApprovalStatus, type Transaction} from "@models/transaction";
+import type {ChildAccountRecord} from "@models/records/child-account";
+import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {createLedgerBalances} from "./ledger-entry";
 
 export type BalanceAdjustmentDecision =
-    | {ok: true; balance: number; transaction: Transaction}
+    | {ok: true; balance: number; transaction: TransactionRecord}
     | {ok: false; reason: "INVALID_ADJUSTMENT" | "INSUFFICIENT_BALANCE"};
 
 export type BalanceAdjustmentInput =
@@ -54,7 +54,7 @@ export function parseBalanceAdjustmentInput(value: unknown): BalanceAdjustmentPa
 }
 
 export function createBalanceAdjustment(
-    child: ChildAccount,
+    child: ChildAccountRecord,
     childId: string,
     amount: number,
     guardianId: string,

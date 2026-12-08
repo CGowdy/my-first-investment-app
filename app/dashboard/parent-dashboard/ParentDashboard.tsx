@@ -1,7 +1,7 @@
 import {useContext, useEffect, useMemo, useState} from "react";
 import {CreateChildAccountDialog} from "./CreateChildAccountDialog";
 import {ClientContext} from "@contexts/ClientContext";
-import {ChildAccount} from "@models/child-account";
+import type {ChildAccountDto} from "@models/dto/child-account";
 import {AuthContext} from "@contexts/AuthContext";
 import IClient from "@models/client";
 import type {TransactionDto} from "@models/dto/transaction";
@@ -9,11 +9,11 @@ import {ChildPreview} from "./ChildPreview";
 import Button from "@components/button/Button";
 
 type ParentDashboardProps = {
-	onViewAsChild: (child: ChildAccount) => void;
+	onViewAsChild: (child: ChildAccountDto) => void;
 };
 
 export default function ParentDashboard({onViewAsChild}: ParentDashboardProps) {
-	const [childAccounts, setChildAccounts] = useState<ChildAccount[]>([]);
+	const [childAccounts, setChildAccounts] = useState<ChildAccountDto[]>([]);
 	const [pendingRequests, setPendingRequests] = useState<TransactionDto[]>([]);
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
 	const [loadingDashboard, setLoadingDashboard] = useState(true);
@@ -44,7 +44,7 @@ export default function ParentDashboard({onViewAsChild}: ParentDashboardProps) {
 	const highlightedRequest = pendingRequests[0];
 	const highlightedChild = childAccounts.find(child => child._id === highlightedRequest?.childId);
 
-	const handleCreateChildAccount = async (child: ChildAccount) => {
+	const handleCreateChildAccount = async (child: ChildAccountDto) => {
 		setChildAccounts(currentAccounts => [...currentAccounts, child]);
 		setIsDialogOpen(false);
 	};
@@ -55,7 +55,7 @@ export default function ParentDashboard({onViewAsChild}: ParentDashboardProps) {
 		));
 	};
 
-	const handleChildUpdated = (updatedChild: ChildAccount) => {
+	const handleChildUpdated = (updatedChild: ChildAccountDto) => {
 		setChildAccounts(currentAccounts => currentAccounts.map(child =>
 			child._id === updatedChild._id ? updatedChild : child,
 		));

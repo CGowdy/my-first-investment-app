@@ -34,19 +34,21 @@ describe("registerGuardian", () => {
     });
 
     it("validates session configuration before persisting and authenticating a guardian", async () => {
-        await expect(registerGuardian({
+        const result = await registerGuardian({
             username: "test-adult",
             displayName: "Test Adult",
             password: "test-pass-123",
-        })).resolves.toEqual({
-            ok: true,
-            account: {
-                _id: "guardian-1",
-                username: "test-adult",
-                displayName: "Test Adult",
-                isChildAccount: false,
-            },
         });
+        expect(result.ok).toBe(true);
+        if (!result.ok) throw new Error("expected registration success");
+        expect(result.account).toMatchObject({
+            _id: "guardian-1",
+            username: "test-adult",
+            displayName: "Test Adult",
+            isChildAccount: false,
+        });
+        expect(result.account).not.toHaveProperty("password");
+        expect(result.account).not.toHaveProperty("passwordHash");
 
         expect(mockedAssertSessionConfigured).toHaveBeenCalled();
         expect(mockedAssertSessionConfigured.mock.invocationCallOrder[0])

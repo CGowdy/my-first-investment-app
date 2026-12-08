@@ -1,5 +1,7 @@
-import type {GuardianRegistrationData} from "@models/auth";
-import type {IUser} from "@models/user";
+import type {RegisterGuardianCommand} from "@models/commands/auth";
+import type {GuardianAccountDto} from "@models/dto/guardian-account";
+import {toGuardianAccountDto} from "@models/mappers/auth";
+import type {UserRecord} from "@models/records/user";
 import {
     Collection,
     ensureUserUsernameUniqueIndex,
@@ -9,24 +11,23 @@ import {
 } from "@server/database/mongodb";
 import {hashPassword} from "./password";
 import {assertSessionConfigured, createSession} from "./session";
-import type {StoredUser} from "./types";
 
 export type GuardianRegistrationResult =
-    | {ok: true; account: IUser}
+    | {ok: true; account: GuardianAccountDto}
     | {ok: false; reason: "USERNAME_TAKEN"};
 
 export async function registerGuardian(
-    registration: GuardianRegistrationData,
+    registration: RegisterGuardianCommand,
 ): Promise<GuardianRegistrationResult> {
     assertSessionConfigured();
     await ensureUserUsernameUniqueIndex();
 
-    const existingUser = (await findOne<StoredUser>(Collection.Users, {
+    const existingUser = (await findOne<UserRecord>(Collection.Users, {
         username: registration.username,
     }))?.document;
     if (existingUser) return {ok: false, reason: "USERNAME_TAKEN"};
 
-    const user: Omit<StoredUser, "_id"> = {
+    const user: Omit<UserRecord, "_id"> = {
         username: registration.username,
         displayName: registration.displayName,
         passwordHash: await hashPassword(registration.password),
@@ -35,12 +36,13 @@ export async function registerGuardian(
 
     try {
         const result = await insertOneOrThrow(Collection.Users, user);
-        const account: IUser = {
+        const account = toGuardianAccountDto({
             _id: result.insertedId,
             username: user.username,
             displayName: user.displayName,
+            passwordHash: user.passwordHash,
             isChildAccount: false,
-        };
+        });
 
         await createSession({
             userId: result.insertedId,

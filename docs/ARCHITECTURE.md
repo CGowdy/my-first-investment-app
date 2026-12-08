@@ -48,7 +48,7 @@ The public portfolio deployment deliberately selects `MockClient`. Its fictional
 | Server services | `app/server` | Server-only application orchestration, authentication, and persistence adapters |
 | Data adapter | `app/server/database/mongodb.ts` | Server-only MongoDB driver access and legacy response-shape compatibility |
 | Domain rules | `app/domain` | Framework-independent decisions such as request approval and resulting balance changes |
-| Domain-shaped types | `app/models` | Split into application **commands**, persisted **records**, and browser **DTOs** (purchase-request slice first; see `docs/adr/0014-commands-records-dtos.md`) |
+| Domain-shaped types | `app/models` | Split into application **commands**, persisted **records**, and browser **DTOs** for purchase-request, child-account, and auth surfaces (see `docs/adr/0014-commands-records-dtos.md`, `docs/adr/0016-child-account-auth-commands-records-dtos.md`) |
 | Browser flows | `tests/e2e` | Mock Chromium/Firefox/WebKit PR gate (ADR 0015) plus reserved-fixture live-Mongo Playwright (`mongo-chromium`, see ADR 0012) |
 
 ## Main architectural risks
@@ -56,7 +56,7 @@ The public portfolio deployment deliberately selects `MockClient`. Its fictional
 1. MongoDB response shapes and ObjectId representations still leak through application code. The adapter currently preserves the retired Data API response envelope to keep this migration narrow.
 2. Some business behavior remains spread across components, clients, and route handlers instead of application services.
 3. Floating-point currency remains a risk even though growth calculations now use injected UTC timestamps and round credited amounts to cents.
-4. Child-account and auth surfaces still largely share record-shaped types with the browser; only the purchase-request slice fully separates commands, records, and DTOs so far (failed responses already share one error envelope).
+4. Remaining non-slice models (reports, options, and transitional aliases) still need the same command/record/DTO discipline; purchase-request, child-account, and auth are separated (failed responses already share one error envelope).
 
 ## Target direction
 
@@ -78,7 +78,7 @@ Recommended sequencing:
 
 1. Stabilize the existing web prototype and make mock flows deterministic.
 2. Define the family/guardian/child authorization model and replace prototype authentication.
-3. Finish separating browser DTOs from application commands and persisted records, and converge on a single representation for IDs, dates, statuses, and money.
+3. Finish retiring transitional aliases and converge on a single representation for IDs, dates, statuses, and money across the remaining models.
 4. Make transactions the auditable source of balance changes, with atomic writes or database transactions.
 5. Extract framework-independent domain rules for requests, approvals, balance changes, and growth.
 6. Make the responsive child experience excellent, then choose whether a PWA is sufficient or a native shell is justified.

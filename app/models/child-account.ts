@@ -1,21 +1,31 @@
-import {IUser} from "@models/user";
 import type {
+    AdjustChildBalanceCommand,
     CreateChildAccountCommand,
+    SetChildBalanceCommand,
     UpdateChildAccountCommand,
 } from "@models/commands/child-account";
+import type {ChildAccountDto} from "@models/dto/child-account";
+import {
+    type ChildAccountRecord,
+    type ChildAccount as ChildAccountAlias,
+} from "@models/records/child-account";
 
 /**
- * Persisted child-account projection (practice balance + growth settings).
- * Browser mutations should use CreateChildAccountCommand / UpdateChildAccountCommand.
+ * @deprecated Prefer ChildAccountRecord for persistence and ChildAccountDto for browser reads.
+ * Kept as an alias of ChildAccountRecord for gradual migration of domain/server call sites.
  */
-export interface ChildAccount extends IUser {
-    parentId: string;
-    balance: number;
-    balanceLastUpdated: Date;
-    interest: number;
-}
+export type ChildAccount = ChildAccountAlias;
+
+export type {ChildAccountDto, ChildAccountRecord};
+export type {
+    AdjustChildBalanceCommand,
+    CreateChildAccountCommand,
+    SetChildBalanceCommand,
+    UpdateChildAccountCommand,
+};
 
 /** @deprecated Prefer CreateChildAccountCommand. */
 export type CreateChildAccountInput = CreateChildAccountCommand;
 
-export type {CreateChildAccountCommand, UpdateChildAccountCommand};
+/** @deprecated Prefer UpdateChildAccountCommand. */
+export type UpdateChildAccountInput = UpdateChildAccountCommand;

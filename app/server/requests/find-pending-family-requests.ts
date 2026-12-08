@@ -1,4 +1,4 @@
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {Collection, findMany} from "@server/database/mongodb";
 import type {ClientSession} from "mongodb";
@@ -7,7 +7,7 @@ export async function findPendingFamilyRequests(
     familyId: string,
     databaseSession?: ClientSession,
 ): Promise<TransactionRecord[]> {
-    const children = (await findMany<ChildAccount>(
+    const children = (await findMany<ChildAccountRecord>(
         Collection.ChildAccounts,
         {parentId: familyId},
         databaseSession,

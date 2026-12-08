@@ -1,6 +1,6 @@
 /** @jest-environment node */
 
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import type {ClientSession} from "mongodb";
 import {findById, updateOneByIdOrThrow, withMongoTransaction} from "@server/database/mongodb";
 import {hashPassword} from "../../../server/auth/password";
@@ -31,7 +31,7 @@ const databaseSession = {} as ClientSession;
 
 const childId = "child-1";
 const familyId = "guardian-1";
-const child: ChildAccount = {
+const child: ChildAccountRecord = {
     _id: childId,
     username: "kid",
     displayName: "Kid",

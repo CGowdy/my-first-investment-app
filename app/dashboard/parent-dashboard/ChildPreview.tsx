@@ -1,4 +1,4 @@
-import {ChildAccount} from "@models/child-account";
+import type {ChildAccountDto} from "@models/dto/child-account";
 import type {TransactionDto} from "@models/dto/transaction";
 import {useContext, useState} from "react";
 import {ClientContext} from "@contexts/ClientContext";
@@ -8,14 +8,14 @@ import Input from "@components/Input";
 import {EditChildAccountDialog} from "./EditChildAccountDialog";
 
 export type ChildPreviewProps = {
-	child: ChildAccount;
+	child: ChildAccountDto;
 	pendingRequests: TransactionDto[];
 	requestInProgress: string | null;
 	onApproveRequest: (request: TransactionDto) => Promise<void>;
 	onDenyRequest: (request: TransactionDto) => Promise<void>;
 	onBalanceChanged: (childId: string, balance: number) => void;
-	onChildUpdated: (child: ChildAccount) => void;
-	onViewAsChild: (child: ChildAccount) => void;
+	onChildUpdated: (child: ChildAccountDto) => void;
+	onViewAsChild: (child: ChildAccountDto) => void;
 }
 
 export function ChildPreview({child, pendingRequests, requestInProgress, onApproveRequest, onDenyRequest, onBalanceChanged, onChildUpdated, onViewAsChild}: ChildPreviewProps) {
@@ -43,7 +43,7 @@ export function ChildPreview({child, pendingRequests, requestInProgress, onAppro
 			if (!child._id) return;
 			setLoadingAdjustment(true);
 			setAdjustmentError("");
-			const newBalance = await client.adjustBalance(child._id, adjustment);
+			const newBalance = await client.adjustBalance({childId: child._id, amount: adjustment});
 			onBalanceChanged(child._id, newBalance.balance);
 			setAdjustment(0);
 			setShowAdjustment(false);

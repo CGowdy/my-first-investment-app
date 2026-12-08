@@ -1,4 +1,4 @@
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import type {SessionIdentity} from "./token";
 import {
     canAccessChild,
@@ -9,7 +9,7 @@ import {
 
 const guardian: SessionIdentity = {userId: "guardian-1", familyId: "guardian-1", role: "guardian"};
 const child: SessionIdentity = {userId: "child-1", familyId: "guardian-1", role: "child"};
-const account: ChildAccount = {
+const account: ChildAccountRecord = {
     _id: "child-1",
     username: "kid",
     displayName: "Kid",

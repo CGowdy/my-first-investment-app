@@ -1,12 +1,15 @@
-import type {LoginData} from "@models/auth";
-import type {ChildAccount} from "@models/child-account";
-import type {IUser} from "@models/user";
-import type {StoredUser} from "../../server/auth/types";
+import type {LoginCommand} from "@models/commands/auth";
+import type {ChildAccountDto} from "@models/dto/child-account";
+import type {GuardianAccountDto} from "@models/dto/guardian-account";
+import {toGuardianAccountDto} from "@models/mappers/auth";
+import {toChildAccountDto} from "@models/mappers/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
+import type {UserRecord} from "@models/records/user";
 
 const MAX_USERNAME_LENGTH = 128;
 const MAX_PASSWORD_LENGTH = 256;
 
-export function parseLoginData(value: unknown): LoginData | null {
+export function parseLoginData(value: unknown): LoginCommand | null {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
         return null;
     }
@@ -31,24 +34,10 @@ export function parseLoginData(value: unknown): LoginData | null {
     };
 }
 
-export function toAuthenticatedUser(user: StoredUser): IUser {
-    return {
-        _id: user._id,
-        username: user.username,
-        displayName: user.displayName,
-        isChildAccount: user.isChildAccount,
-    };
+export function toAuthenticatedUser(user: UserRecord): GuardianAccountDto {
+    return toGuardianAccountDto(user);
 }
 
-export function toAuthenticatedChildAccount(account: ChildAccount): ChildAccount {
-    return {
-        _id: account._id,
-        username: account.username,
-        displayName: account.displayName,
-        isChildAccount: true,
-        parentId: account.parentId,
-        balance: account.balance,
-        balanceLastUpdated: account.balanceLastUpdated,
-        interest: account.interest,
-    };
+export function toAuthenticatedChildAccount(account: ChildAccountRecord): ChildAccountDto {
+    return toChildAccountDto(account);
 }

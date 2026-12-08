@@ -1,5 +1,5 @@
 import {Collection, findById, updateOne} from "@server/database/mongodb";
-import {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {toTransactionDtoList} from "@models/mappers/transaction";
 import {ApprovalStatus, type TransactionRecord} from "@models/records/transaction";
 import {denyPurchaseRequest} from "../../../../domain/purchase-request";
@@ -22,7 +22,7 @@ export async function POST(_req: Request, {params}: {params: Promise<{id: string
         const {id} = await params;
         const transaction = (await findById<TransactionRecord>(Collection.Transactions, id))?.document;
         if (!transaction) return notFoundError("Request not found");
-        const child = (await findById<ChildAccount>(Collection.ChildAccounts, transaction.childId))?.document;
+        const child = (await findById<ChildAccountRecord>(Collection.ChildAccounts, transaction.childId))?.document;
         if (!child || !canManageChild(session, child)) {
             return notFoundError("Request not found");
         }

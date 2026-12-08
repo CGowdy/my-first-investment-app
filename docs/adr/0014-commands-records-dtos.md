@@ -5,4 +5,4 @@ Application write intents are **commands**, Mongo/mock persistence uses **record
 ## Considered Options
 
 - Keep one shared `Transaction` type for UI, API, domain, and Mongo (status quo) — rejected because browsers kept inventing balances/status and a future mobile client would inherit the leak.
-- Rename every entity and change wire IDs/dates in one PR — rejected as too broad beside API-validation; migrate remaining child/auth surfaces behind the same folders incrementally.
+- Rename every entity and change wire IDs/dates in one PR — rejected as too broad beside API-validation; migrate remaining surfaces behind the same folders incrementally (child-account and auth follow in `docs/adr/0016-child-account-auth-commands-records-dtos.md`).

@@ -1,7 +1,7 @@
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import type {SessionIdentity} from "./token";
 
-type ChildOwnership = Pick<ChildAccount, "_id" | "parentId">;
+type ChildOwnership = Pick<ChildAccountRecord, "_id" | "parentId">;
 
 export function canManageFamily(session: SessionIdentity, familyId: string): boolean {
     return session.role === "guardian"

@@ -1,4 +1,4 @@
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import {applyChildAccountProfileUpdate, parseUpdateChildAccount} from "./child-account-profile";
 
 describe("parseUpdateChildAccount", () => {
@@ -34,7 +34,7 @@ describe("parseUpdateChildAccount", () => {
 
 describe("applyChildAccountProfileUpdate", () => {
     it("changes profile fields without changing the settled balance checkpoint", () => {
-        const settledChild: ChildAccount = {
+        const settledChild: ChildAccountRecord = {
             _id: "child-1",
             parentId: "guardian-1",
             displayName: "Kid",

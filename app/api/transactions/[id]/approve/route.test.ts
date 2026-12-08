@@ -1,7 +1,7 @@
 /** @jest-environment node */
 
 import {ApprovalStatus, type Transaction} from "@models/transaction";
-import type {ChildAccount} from "@models/child-account";
+import type {ChildAccountRecord} from "@models/records/child-account";
 import type {ClientSession} from "mongodb";
 import {findById, findMany, updateOne, updateOneById, withMongoTransaction} from "@server/database/mongodb";
 import {readSession} from "../../../../server/auth/session";
@@ -43,7 +43,7 @@ const transaction: Transaction = {
     approved: ApprovalStatus.Pending,
     date: new Date("2026-01-01T00:00:00.000Z"),
 };
-const child: ChildAccount = {
+const child: ChildAccountRecord = {
     _id: childId,
     username: "kid",
     displayName: "Kid",
@@ -117,7 +117,7 @@ describe("request approval authorization and transitions", () => {
     });
 
     it("returns pending requests for every child in the family", async () => {
-        const sibling: ChildAccount = {...child, _id: "sibling-1", username: "sibling"};
+        const sibling: ChildAccountRecord = {...child, _id: "sibling-1", username: "sibling"};
         const siblingRequest: Transaction = {
             ...transaction,
             _id: "sibling-request",
