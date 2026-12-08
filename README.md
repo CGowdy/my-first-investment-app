@@ -74,9 +74,9 @@ The manual seed is idempotent: it refreshes the two fixture login passwords with
 npm run check
 ```
 
-The check command runs ESLint, generated-route TypeScript checks, unit tests, a production build, and mock Chromium browser tests. Playwright starts the local development server automatically.
+The check command runs ESLint, generated-route TypeScript checks, unit tests, a production build, and mock Chromium/Firefox/WebKit browser tests. Playwright starts the local development server automatically.
 
-Install the matching Chromium binary after a fresh Playwright update:
+Install the matching Chromium, Firefox, and WebKit binaries after a fresh Playwright update:
 
 ```powershell
 npm run playwright:install
@@ -95,7 +95,7 @@ Requirements:
 
 The integration command upserts deterministic Playwright-only accounts from `tests/e2e/mongo-integration-fixtures.json`, runs the serial `mongo-chromium` project, then removes only those reserved fixture IDs, usernames, and `fixtureKey` rows. It refuses to seed or clean when the confirm latch is missing or mismatched, and it does not wipe unrelated families.
 
-To schedule the same gate in GitHub Actions, set repository variable `ENABLE_MONGO_INTEGRATION=true` and configure the Mongo/AUTH secrets used by `.github/workflows/mongo-integration.yml`. Leave the variable unset to keep scheduled runs skipped; mock Chromium remains the default pull-request gate.
+To schedule the same gate in GitHub Actions, set repository variable `ENABLE_MONGO_INTEGRATION=true` and configure the Mongo/AUTH secrets used by `.github/workflows/mongo-integration.yml`. Leave the variable unset to keep scheduled runs skipped; mock Chromium/Firefox/WebKit remains the default pull-request gate.
 
 ## Development approach
 
