@@ -23,7 +23,7 @@ A simulated store of value for a **Child profile**. Balances are practice number
 _Avoid_: Wallet, bank account, brokerage account
 
 **Transaction**:
-An immutable explanation of a balance change or of a requested change, including reason, time, and (when settled) resulting balance context.
+An immutable explanation of a balance change or of a requested change, including reason, time, and (when settled) before and after balance context (`originalBalance` / `finalBalance`). Pending **Purchase request**s omit settlement balances until approval.
 _Avoid_: Event (unless discussing domain events), journal entry as the primary product term
 
 **Purchase request**:

@@ -62,6 +62,15 @@ describe("request denial response", () => {
         );
 
         expect(response.status).toBe(200);
+        expect(mockedUpdateOne).toHaveBeenCalledWith(
+            "transactions",
+            {_id: {$oid: "request-to-deny"}, approved: ApprovalStatus.Pending},
+            {
+                approved: ApprovalStatus.Rejected,
+                actorId: familyId,
+                approvedAt: expect.any(Date),
+            },
+        );
         await expect(response.json()).resolves.toEqual([
             expect.objectContaining({_id: "child-one-remaining", childId: "child-1"}),
             expect.objectContaining({_id: "child-two-remaining", childId: "child-2"}),

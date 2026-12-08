@@ -197,6 +197,54 @@ try {
         ]},
     });
 
+    const adminApproved = 3;
+    await transactions.insertMany([
+        {
+            childId: firstChildId.toHexString(),
+            originalBalance: 0,
+            finalBalance: 100,
+            date: today,
+            amount: 100,
+            reason: "Account Creation - Initial balance",
+            approved: adminApproved,
+            actorId: parentId.toHexString(),
+            fixtureKey: `${fixtureKey}-opening-first-child`,
+        },
+        {
+            childId: spendChildId.toHexString(),
+            originalBalance: 0,
+            finalBalance: 75,
+            date: today,
+            amount: 75,
+            reason: "Account Creation - Initial balance",
+            approved: adminApproved,
+            actorId: parentId.toHexString(),
+            fixtureKey: `${fixtureKey}-opening-spend-child`,
+        },
+        {
+            childId: adjustmentChildId.toHexString(),
+            originalBalance: 0,
+            finalBalance: 60,
+            date: today,
+            amount: 60,
+            reason: "Account Creation - Initial balance",
+            approved: adminApproved,
+            actorId: parentId.toHexString(),
+            fixtureKey: `${fixtureKey}-opening-adjustment-child`,
+        },
+        {
+            childId: growthChildId.toHexString(),
+            originalBalance: 0,
+            finalBalance: 1000,
+            date: growthCheckpoint,
+            amount: 1000,
+            reason: "Account Creation - Initial balance",
+            approved: adminApproved,
+            actorId: parentId.toHexString(),
+            fixtureKey: `${fixtureKey}-opening-growth-child`,
+        },
+    ]);
+
     console.log("MongoDB integration fixtures are ready");
 } finally {
     await client.close();

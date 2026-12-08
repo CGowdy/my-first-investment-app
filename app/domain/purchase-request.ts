@@ -1,11 +1,53 @@
 import type {ChildAccount} from "@models/child-account";
 import {ApprovalStatus, type Transaction} from "@models/transaction";
+import {createLedgerBalances} from "./ledger-entry";
 
 export type ApprovalFailure = "INVALID_REQUEST" | "INVALID_TRANSITION" | "INSUFFICIENT_BALANCE";
 
 export type ApprovalDecision =
     | {ok: true; transaction: Transaction; balance: number}
     | {ok: false; reason: ApprovalFailure};
+
+export type DenialFailure = "INVALID_REQUEST" | "INVALID_TRANSITION";
+
+export type DenialDecision =
+    | {ok: true; transaction: Transaction}
+    | {ok: false; reason: DenialFailure};
+
+export type PurchaseRequestCommand = {
+    amount: number;
+    reason: string;
+    childId: string;
+    actorId: string;
+    requestedAt: Date;
+};
+
+/**
+ * Pending purchase requests are proposals. They must not carry ledger before/after
+ * balances; those are recorded only when a guardian approves and the balance changes.
+ */
+export function createPurchaseRequest(command: PurchaseRequestCommand): Transaction | null {
+    const reason = command.reason.trim();
+    if (
+        !Number.isFinite(command.amount)
+        || command.amount <= 0
+        || reason.length < 1
+        || reason.length > 500
+        || !command.childId
+        || !command.actorId
+    ) {
+        return null;
+    }
+
+    return {
+        amount: command.amount,
+        childId: command.childId,
+        reason,
+        approved: ApprovalStatus.Pending,
+        date: command.requestedAt,
+        actorId: command.actorId,
+    };
+}
 
 export function approvePurchaseRequest(
     request: Transaction,
@@ -33,10 +75,38 @@ export function approvePurchaseRequest(
         transaction: {
             ...request,
             approved: ApprovalStatus.Approved,
-            originalBalance: child.balance,
-            finalBalance: balance,
+            ...createLedgerBalances(child.balance, balance),
             actorId: guardianId,
             approvedAt,
+        },
+    };
+}
+
+export function denyPurchaseRequest(
+    request: Transaction,
+    guardianId: string,
+    deniedAt: Date,
+): DenialDecision {
+    if (!request.childId || !Number.isFinite(request.amount) || request.amount <= 0) {
+        return {ok: false, reason: "INVALID_REQUEST"};
+    }
+    if (request.approved !== ApprovalStatus.Pending) {
+        return {ok: false, reason: "INVALID_TRANSITION"};
+    }
+
+    const {
+        originalBalance: _ignoredOriginalBalance,
+        finalBalance: _ignoredFinalBalance,
+        ...requestWithoutBalances
+    } = request;
+
+    return {
+        ok: true,
+        transaction: {
+            ...requestWithoutBalances,
+            approved: ApprovalStatus.Rejected,
+            actorId: guardianId,
+            approvedAt: deniedAt,
         },
     };
 }

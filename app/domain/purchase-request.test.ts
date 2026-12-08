@@ -1,6 +1,10 @@
 import type {ChildAccount} from "@models/child-account";
 import {ApprovalStatus, type Transaction} from "@models/transaction";
-import {approvePurchaseRequest} from "./purchase-request";
+import {
+    approvePurchaseRequest,
+    createPurchaseRequest,
+    denyPurchaseRequest,
+} from "./purchase-request";
 
 const child: ChildAccount = {
     _id: "child-1",
@@ -20,9 +24,39 @@ const request: Transaction = {
     date: new Date("2026-01-01T00:00:00.000Z"),
 };
 const approvedAt = new Date("2026-01-02T00:00:00.000Z");
+const deniedAt = new Date("2026-01-03T00:00:00.000Z");
+
+describe("createPurchaseRequest", () => {
+    it("builds a pending proposal without ledger before/after balances", () => {
+        expect(createPurchaseRequest({
+            amount: 10,
+            reason: "  Art supplies  ",
+            childId: "child-1",
+            actorId: "child-1",
+            requestedAt: request.date,
+        })).toEqual({
+            amount: 10,
+            childId: "child-1",
+            reason: "Art supplies",
+            approved: ApprovalStatus.Pending,
+            date: request.date,
+            actorId: "child-1",
+        });
+    });
+
+    it("rejects invalid proposals", () => {
+        expect(createPurchaseRequest({
+            amount: 0,
+            reason: "Nope",
+            childId: "child-1",
+            actorId: "child-1",
+            requestedAt: request.date,
+        })).toBeNull();
+    });
+});
 
 describe("approvePurchaseRequest", () => {
-    it("returns an audited approval and resulting balance", () => {
+    it("returns an audited approval with atomic before/after balances", () => {
         expect(approvePurchaseRequest(request, child, "guardian-1", approvedAt)).toEqual({
             ok: true,
             balance: 15,
@@ -54,5 +88,35 @@ describe("approvePurchaseRequest", () => {
     it("rejects a request attached to a different child", () => {
         expect(approvePurchaseRequest({...request, childId: "child-2"}, child, "guardian-1", approvedAt))
             .toEqual({ok: false, reason: "INVALID_REQUEST"});
+    });
+});
+
+describe("denyPurchaseRequest", () => {
+    it("records the denying guardian without inventing ledger balances", () => {
+        expect(denyPurchaseRequest(
+            {...request, originalBalance: 25},
+            "guardian-1",
+            deniedAt,
+        )).toEqual({
+            ok: true,
+            transaction: {
+                _id: "request-1",
+                amount: 10,
+                childId: "child-1",
+                reason: "Book",
+                approved: ApprovalStatus.Rejected,
+                date: request.date,
+                actorId: "guardian-1",
+                approvedAt: deniedAt,
+            },
+        });
+    });
+
+    it("rejects terminal requests", () => {
+        expect(denyPurchaseRequest(
+            {...request, approved: ApprovalStatus.Approved},
+            "guardian-1",
+            deniedAt,
+        )).toEqual({ok: false, reason: "INVALID_TRANSITION"});
     });
 });

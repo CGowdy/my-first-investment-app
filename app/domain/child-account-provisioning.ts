@@ -1,6 +1,7 @@
 import type {ChildAccount, CreateChildAccountInput} from "@models/child-account";
 import {ApprovalStatus, type Transaction} from "@models/transaction";
 import type {StoredUser} from "../server/auth/types";
+import {createLedgerBalances} from "./ledger-entry";
 import {isValidPrototypePassword} from "./prototype-password-policy";
 
 export interface ChildAccountProvisioningCommand {
@@ -57,8 +58,7 @@ export function createChildAccountRecords(command: ChildAccountProvisioningComma
         },
         openingTransaction: {
             childId: command.childId,
-            originalBalance: 0,
-            finalBalance: command.balance,
+            ...createLedgerBalances(0, command.balance),
             date: command.createdAt,
             amount: command.balance,
             reason: "Account Creation - Initial balance",

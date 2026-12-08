@@ -54,13 +54,14 @@ describe("purchase request route", () => {
         expect(response.status).toBe(200);
         expect(mockedInsertOne).toHaveBeenCalledWith("transactions", {
             amount: 10,
-            originalBalance: 25,
             childId,
             reason: "Art supplies",
             approved: ApprovalStatus.Pending,
             date: expect.any(Date),
             actorId: familyId,
         });
+        expect(mockedInsertOne.mock.calls[0][1]).not.toHaveProperty("originalBalance");
+        expect(mockedInsertOne.mock.calls[0][1]).not.toHaveProperty("finalBalance");
     });
 
     it("still lets the child submit their own request", async () => {

@@ -1,6 +1,7 @@
 import {Collection, findById, updateOne} from "@server/database/mongodb";
 import {ChildAccount} from "@models/child-account";
 import {ApprovalStatus, Transaction} from "@models/transaction";
+import {denyPurchaseRequest} from "../../../../domain/purchase-request";
 import {canManageChild} from "../../../../server/auth/authorization";
 import {readSession} from "../../../../server/auth/session";
 import {findPendingFamilyRequests} from "../../../../server/requests/find-pending-family-requests";
@@ -17,14 +18,21 @@ export async function POST(_req: Request, {params}: {params: Promise<{id: string
         if (!child || !canManageChild(session, child)) {
             return Response.json({error: {code: "NOT_FOUND", message: "Request not found"}}, {status: 404});
         }
-        if (transaction.approved !== ApprovalStatus.Pending) {
+
+        const deniedAt = new Date();
+        const decision = denyPurchaseRequest(transaction, session.userId, deniedAt);
+        if (!decision.ok) {
             return Response.json({error: {code: "INVALID_TRANSITION", message: "Only pending requests can be denied"}}, {status: 409});
         }
 
         const updateResult = await updateOne<Transaction>(Collection.Transactions, {
             _id: {$oid: id},
             approved: ApprovalStatus.Pending,
-        }, {approved: ApprovalStatus.Rejected});
+        }, {
+            approved: decision.transaction.approved,
+            actorId: decision.transaction.actorId,
+            approvedAt: decision.transaction.approvedAt,
+        });
         if (!updateResult?.matchedCount) {
             return Response.json({error: {code: "INVALID_TRANSITION", message: "Request is no longer pending"}}, {status: 409});
         }

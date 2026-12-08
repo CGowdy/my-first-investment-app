@@ -39,6 +39,8 @@ const spending: Transaction = {
     reason: "Book",
     approved: ApprovalStatus.Approved,
     date: new Date("2026-01-02T00:00:00.000Z"),
+    originalBalance: 112,
+    finalBalance: 100,
 };
 
 describe("child report route", () => {
@@ -60,7 +62,11 @@ describe("child report route", () => {
         expect(mockedSettleChildGrowth).toHaveBeenCalledWith(child, expect.any(Date), databaseSession);
         expect(mockedFindMany).toHaveBeenCalledWith("transactions", {childId: "child-1"}, databaseSession);
         await expect(response.json()).resolves.toMatchObject({
-            spending: {total: 12, count: 1},
+            spending: {
+                total: 12,
+                count: 1,
+                items: [expect.objectContaining({id: "spending-1", resultingBalance: 100})],
+            },
             growth: {total: 0, count: 0},
         });
     });

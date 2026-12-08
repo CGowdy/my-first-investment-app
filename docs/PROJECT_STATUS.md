@@ -1,6 +1,6 @@
 # Project Status
 
-Last reviewed: 2026-11-17
+Last reviewed: 2026-12-07
 
 ## What exists
 
@@ -44,11 +44,10 @@ Last reviewed: 2026-11-17
 
 ## Highest-priority stabilization work
 
-1. Complete the transaction-ledger model so every balance change records before/after balances atomically.
-2. Finish validating API inputs and define a shared error-response contract.
-3. Separate application commands and persisted records from browser-facing DTOs.
-4. Make the live-Mongo Playwright project safe to run as a scheduled integration gate.
-5. Add Firefox/WebKit coverage after the core product flows stabilize.
+1. Finish validating API inputs and define a shared error-response contract.
+2. Separate application commands and persisted records from browser-facing DTOs.
+3. Make the live-Mongo Playwright project safe to run as a scheduled integration gate.
+4. Add Firefox/WebKit coverage after the core product flows stabilize.
 
 ## Product/engineering observations
 
@@ -60,10 +59,11 @@ Last reviewed: 2026-11-17
 - Generic transaction deletion is disabled; Mongo integration setup owns fixture cleanup directly.
 - Purchase-request approval uses one shared domain decision for mock and Mongo paths, records the approving guardian and time, conditionally transitions a pending request, and updates its before/after ledger values and child balance in one MongoDB transaction. The browser no longer receives a generic balance-overwrite operation.
 - Purchase-request approval and denial responses refresh the guardian's family-wide pending queue, so acting on one child's request cannot hide a sibling's requests until the next login.
+- Purchase-request creation and denial use shared domain decisions for mock and Mongo paths. Creation ignores browser-supplied balance fields; denial records the guardian and time without writing ledger balances.
 - Parent balance adjustments use one shared domain decision for mock and Mongo paths and atomically write the audited ledger entry with the resulting child balance. The API now identifies the adjusted child explicitly in its route.
 - Child provisioning rejects duplicate usernames and atomically creates the child profile, login identity, and audited opening-balance entry.
 - Child profile editing checks guardian ownership, settles pending growth under the previous interest rate, preserves an omitted password, hashes replacements server-side, and atomically keeps the login identity and child profile in sync. Balance edits derive an audited adjustment from the authoritative settled balance rather than directly overwriting it or trusting a stale browser-side delta.
 - Simulated growth is calculated only on existing authenticated reads or immediately before a balance mutation. Completed 24-hour UTC periods are compounded into one atomic ledger entry, so inactive accounts produce no serverless invocations.
 - The mock-client seam is valuable and should remain, ideally behind application-level ports rather than browser transport details.
-- Parent adjustments, request approvals, and simulated growth now share the same atomic transaction-ledger policy.
+- Parent adjustments, request approvals, opening balances, profile target-balance edits, and simulated growth share one atomic transaction-ledger policy: completed rows require `originalBalance` and `finalBalance`, written with the child balance update. Pending purchase proposals omit settlement balances; denial records the guardian actor without inventing ledger balances. Mock fixtures and Mongo integration seeds include opening ledger rows that explain seeded balances. See `docs/adr/0005-atomic-ledger-balance-policy.md`.
 - Responsive web/PWA is the cheapest way to validate the child experience before committing to a separate native app.

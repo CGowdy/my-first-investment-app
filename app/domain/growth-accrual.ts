@@ -1,5 +1,6 @@
 import type {ChildAccount} from "@models/child-account";
 import {ApprovalStatus, type Transaction} from "@models/transaction";
+import {createLedgerBalances} from "./ledger-entry";
 
 export type GrowthAccrualDecision = {
     accrued: boolean;
@@ -77,8 +78,7 @@ export function createGrowthAccrual(
         transaction: {
             amount,
             childId: child._id,
-            originalBalance: child.balance,
-            finalBalance: balance,
+            ...createLedgerBalances(child.balance, balance),
             date: asOf,
             reason: `Simulated growth: ${elapsedDays} ${elapsedDays === 1 ? "day" : "days"} at ${child.interest}% annual`,
             approved: ApprovalStatus.AdminApproved,

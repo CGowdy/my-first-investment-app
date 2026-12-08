@@ -1,5 +1,6 @@
 import MockClient, {mockChildren, mockRequests, mockUsers} from "./mockClient";
 import type {ChildAccount} from "@models/child-account";
+import {ApprovalStatus} from "@models/transaction";
 
 jest.mock("bcryptjs", () => ({
     compare: jest.fn().mockResolvedValue(true),
@@ -156,6 +157,74 @@ describe("MockClient growth accrual", () => {
             });
         } finally {
             mockChildren.splice(initialChildCount);
+            mockRequests.splice(initialTransactionCount);
+        }
+    });
+
+    it("creates purchase proposals without trusting client balance fields", async () => {
+        const client = new MockClient();
+        await client.auth({username: "child1", password: "pass123"});
+        const initialTransactionCount = mockRequests.length;
+
+        try {
+            const pending = await client.sendRequest({
+                amount: 12,
+                reason: "Markers",
+                childId: "2",
+                date: new Date("2020-01-01T00:00:00.000Z"),
+                approved: ApprovalStatus.Approved,
+                originalBalance: 999,
+                finalBalance: 1,
+                actorId: "attacker",
+            });
+
+            expect(pending).toHaveLength(1);
+            expect(pending[0]).toMatchObject({
+                amount: 12,
+                reason: "Markers",
+                childId: "2",
+                approved: ApprovalStatus.Pending,
+                actorId: "2",
+            });
+            expect(pending[0]).not.toHaveProperty("originalBalance");
+            expect(pending[0]).not.toHaveProperty("finalBalance");
+        } finally {
+            mockRequests.splice(initialTransactionCount);
+        }
+    });
+
+    it("denies requests with the guardian actor and no ledger balances", async () => {
+        const client = new MockClient();
+        await client.auth({username: "parent1", password: "pass123"});
+        const initialTransactionCount = mockRequests.length;
+        mockRequests.push({
+            _id: "deny-request",
+            amount: 8,
+            childId: "2",
+            reason: "Decline me",
+            approved: ApprovalStatus.Pending,
+            date: new Date("2026-01-01T00:00:00.000Z"),
+            originalBalance: 250,
+        });
+
+        try {
+            await client.rejectRequest({
+                _id: "deny-request",
+                amount: 8,
+                childId: "2",
+                reason: "Decline me",
+                approved: ApprovalStatus.Pending,
+                date: new Date("2026-01-01T00:00:00.000Z"),
+            });
+
+            expect(mockRequests.find(request => request._id === "deny-request")).toMatchObject({
+                approved: ApprovalStatus.Rejected,
+                actorId: "1",
+                approvedAt: expect.any(Date),
+            });
+            expect(mockRequests.find(request => request._id === "deny-request")).not.toHaveProperty("originalBalance");
+            expect(mockRequests.find(request => request._id === "deny-request")).not.toHaveProperty("finalBalance");
+        } finally {
             mockRequests.splice(initialTransactionCount);
         }
     });
