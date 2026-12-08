@@ -4,7 +4,7 @@
 
 This is a family financial-learning simulator. No real money is held, invested, or transferred. Parents administer child accounts; children practice saving, simulated growth, budgeting, and purchase requests.
 
-Read `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, and `docs/PROJECT_STATUS.md` before making product or architectural changes.
+Read `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, `docs/PROJECT_STATUS.md`, root `GLOSSARY.md`, and relevant files under `docs/adr/` before making product or architectural changes.
 
 ## Non-negotiable rules
 
@@ -23,6 +23,9 @@ Read `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, and `docs/PROJECT_STATUS.md` bef
 - `app/server/`: server-only application services, authentication, and database adapters.
 - `tests/e2e/`: Playwright flows; `mock*` tests are preferred for local deterministic work.
 - `docs/`: product intent, architecture, and current technical status.
+- `GLOSSARY.md`: shared domain vocabulary (single context).
+- `docs/adr/`: Architecture Decision Records for durable design choices.
+- `docs/agents/`: agent skill wiring (issue tracker, triage labels, domain docs).
 
 ## Working conventions
 
@@ -33,6 +36,7 @@ Read `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, and `docs/PROJECT_STATUS.md` bef
 - Use deterministic dates, balances, and IDs in tests; do not use random values or fixed sleeps.
 - Do not mix currency units. Existing balances use JavaScript numbers in display units; record and test any migration before introducing integer minor units.
 - Update the relevant document when changing product vocabulary, boundaries, API contracts, or known project status.
+- Each PR that makes a durable design decision must add or update an ADR under `docs/adr/` (see `docs/agents/domain.md`). Use the Matt Pocock ADR bar: hard to reverse, surprising without context, and the result of a real trade-off. Glossary term changes belong in `GLOSSARY.md` in the same PR.
 
 ## Commands and verification
 
@@ -58,7 +62,7 @@ Canonical five-label identity mapping (`needs-triage`, `needs-info`, `ready-for-
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` at the repo root plus `docs/adr/`. See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` at the repo root plus `docs/adr/`. See `docs/agents/domain.md`. Durable design decisions landed in a PR require a matching ADR add or update in that same PR.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
