@@ -48,8 +48,7 @@ The public portfolio deployment deliberately selects `MockClient`. Its fictional
 | Data adapter | `app/server/database/mongodb.ts` | Server-only MongoDB driver access and legacy response-shape compatibility |
 | Domain rules | `app/domain` | Framework-independent decisions such as request approval and resulting balance changes |
 | Domain-shaped types | `app/models` | Users, child accounts, transactions, and client-facing contracts |
-| Browser flows | `tests/e2e` | Mock and live-Mongo Playwright scenarios |
-
+| Browser flows | `tests/e2e` | Mock Chromium PR gate plus reserved-fixture live-Mongo Playwright (`mongo-chromium`, see ADR 0012) |
 ## Main architectural risks
 
 1. Several API boundaries still need a shared validation and error-response contract.

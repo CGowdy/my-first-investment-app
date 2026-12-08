@@ -1,251 +1,131 @@
-import dotenv from "dotenv";
 import {MongoClient, ObjectId} from "mongodb";
 import bcrypt from "bcryptjs";
+import {
+    fixtures,
+    requiredIntegrationEnv,
+    reservedUsernames,
+    resolveMongoUri,
+} from "./lib/mongo-integration-env.mjs";
 
-dotenv.config({path: ".env.local"});
-
-const requiredVariables = [
-    "MONGODB_USERNAME",
-    "MONGODB_PASSWORD",
-    "MONGODB_CLUSTER_HOST",
-    "MONGODB_DATABASE",
-];
-
-for (const variable of requiredVariables) {
-    if (!process.env[variable]) {
-        throw new Error(`${variable} is required to seed MongoDB integration fixtures`);
-    }
-}
-
-const username = encodeURIComponent(process.env.MONGODB_USERNAME);
-const password = encodeURIComponent(process.env.MONGODB_PASSWORD);
-const uri = `mongodb+srv://${username}:${password}@${process.env.MONGODB_CLUSTER_HOST}/?appName=Cluster0`;
-const client = new MongoClient(uri);
-
-const parentId = new ObjectId("65ada4aaf492160c42729148");
-const firstChildId = new ObjectId("65ada4aaf492160c42729149");
-const spendChildId = new ObjectId("65ada4aaf492160c4272914a");
-const adjustmentChildId = new ObjectId("65ada4aaf492160c4272914b");
-const growthChildId = new ObjectId("65ada4aaf492160c4272914c");
-const fixtureKey = "playwright-mongo-integration";
+const databaseName = requiredIntegrationEnv();
+const client = new MongoClient(resolveMongoUri());
+const parentId = new ObjectId(fixtures.parent.id);
+const passwordHash = await bcrypt.hash(fixtures.password, 12);
 
 const today = new Date();
 today.setUTCHours(12, 0, 0, 0);
-const growthCheckpoint = new Date(today);
-growthCheckpoint.setUTCDate(growthCheckpoint.getUTCDate() - 30);
-const passwordHash = await bcrypt.hash("pass123", 12);
+
+function checkpointFor(child) {
+    const checkpoint = new Date(today);
+    checkpoint.setUTCDate(checkpoint.getUTCDate() - child.balanceAgeDays);
+    return checkpoint;
+}
 
 try {
-    const database = client.db(process.env.MONGODB_DATABASE);
+    const database = client.db(databaseName);
     const users = database.collection("users");
     const childAccounts = database.collection("childaccounts");
     const transactions = database.collection("transactions");
 
     await users.createIndex({username: 1}, {unique: true, name: "users_username_unique"});
-    await users.deleteOne({username: "playwright-registered-guardian"});
 
-    await users.bulkWrite([
+    const collidingAccounts = await users.find({
+        username: {$in: reservedUsernames()},
+        fixtureKey: {$ne: fixtures.fixtureKey},
+    }).toArray();
+    const foreignCollisions = collidingAccounts.filter(
+        (account) => account.username !== fixtures.registeredGuardianUsername,
+    );
+    if (foreignCollisions.length > 0) {
+        const names = foreignCollisions.map((account) => account.username).join(", ");
+        throw new Error(
+            `Refusing to seed Mongo integration fixtures; reserved username(s) already exist without fixtureKey=${fixtures.fixtureKey}: ${names}`,
+        );
+    }
+
+    await users.deleteOne({username: fixtures.registeredGuardianUsername});
+
+    const userWrites = [
         {
             replaceOne: {
                 filter: {_id: parentId},
                 replacement: {
                     _id: parentId,
-                    username: "firstmongouser",
+                    username: fixtures.parent.username,
                     passwordHash,
-                    displayName: "First Mongo Parent",
+                    displayName: fixtures.parent.displayName,
                     isChildAccount: false,
-                    fixtureKey,
+                    fixtureKey: fixtures.fixtureKey,
                 },
                 upsert: true,
             },
         },
-        {
-            replaceOne: {
-                filter: {_id: firstChildId.toHexString()},
-                replacement: {
-                    _id: firstChildId.toHexString(),
-                    username: "firstmongochild",
-                    passwordHash,
-                    displayName: "First Mongo Child",
-                    isChildAccount: true,
-                    fixtureKey,
+        ...fixtures.children.map((child) => {
+            const childObjectId = new ObjectId(child.id);
+            return {
+                replaceOne: {
+                    filter: {_id: childObjectId.toHexString()},
+                    replacement: {
+                        _id: childObjectId.toHexString(),
+                        username: child.username,
+                        passwordHash,
+                        displayName: child.displayName,
+                        isChildAccount: true,
+                        fixtureKey: fixtures.fixtureKey,
+                    },
+                    upsert: true,
                 },
-                upsert: true,
-            },
-        },
-        {
-            replaceOne: {
-                filter: {_id: spendChildId.toHexString()},
-                replacement: {
-                    _id: spendChildId.toHexString(),
-                    username: "spendmoneychild",
-                    passwordHash,
-                    displayName: "Spend Money Child",
-                    isChildAccount: true,
-                    fixtureKey,
-                },
-                upsert: true,
-            },
-        },
-        {
-            replaceOne: {
-                filter: {_id: adjustmentChildId.toHexString()},
-                replacement: {
-                    _id: adjustmentChildId.toHexString(),
-                    username: "adjustmentchild",
-                    passwordHash,
-                    displayName: "Adjustment Child",
-                    isChildAccount: true,
-                    fixtureKey,
-                },
-                upsert: true,
-            },
-        },
-        {
-            replaceOne: {
-                filter: {_id: growthChildId.toHexString()},
-                replacement: {
-                    _id: growthChildId.toHexString(),
-                    username: "growthchild",
-                    passwordHash,
-                    displayName: "Growth Child",
-                    isChildAccount: true,
-                    fixtureKey,
-                },
-                upsert: true,
-            },
-        },
-    ]);
+            };
+        }),
+    ];
+    await users.bulkWrite(userWrites);
 
-    await childAccounts.bulkWrite([
-        {
-            replaceOne: {
-                filter: {_id: firstChildId},
-                replacement: {
-                    _id: firstChildId,
-                    username: "firstmongochild",
-                    displayName: "First Mongo Child",
-                    isChildAccount: true,
-                    parentId: parentId.toHexString(),
-                    balance: 100,
-                    balanceLastUpdated: today,
-                    interest: 5,
-                    fixtureKey,
+    await childAccounts.bulkWrite(
+        fixtures.children.map((child) => {
+            const childObjectId = new ObjectId(child.id);
+            return {
+                replaceOne: {
+                    filter: {_id: childObjectId},
+                    replacement: {
+                        _id: childObjectId,
+                        username: child.username,
+                        displayName: child.displayName,
+                        isChildAccount: true,
+                        parentId: parentId.toHexString(),
+                        balance: child.balance,
+                        balanceLastUpdated: checkpointFor(child),
+                        interest: child.interest,
+                        fixtureKey: fixtures.fixtureKey,
+                    },
+                    upsert: true,
                 },
-                upsert: true,
-            },
-        },
-        {
-            replaceOne: {
-                filter: {_id: spendChildId},
-                replacement: {
-                    _id: spendChildId,
-                    username: "spendmoneychild",
-                    displayName: "Spend Money Child",
-                    isChildAccount: true,
-                    parentId: parentId.toHexString(),
-                    balance: 75,
-                    balanceLastUpdated: today,
-                    interest: 5,
-                    fixtureKey,
-                },
-                upsert: true,
-            },
-        },
-        {
-            replaceOne: {
-                filter: {_id: adjustmentChildId},
-                replacement: {
-                    _id: adjustmentChildId,
-                    username: "adjustmentchild",
-                    displayName: "Adjustment Child",
-                    isChildAccount: true,
-                    parentId: parentId.toHexString(),
-                    balance: 60,
-                    balanceLastUpdated: today,
-                    interest: 5,
-                    fixtureKey,
-                },
-                upsert: true,
-            },
-        },
-        {
-            replaceOne: {
-                filter: {_id: growthChildId},
-                replacement: {
-                    _id: growthChildId,
-                    username: "growthchild",
-                    displayName: "Growth Child",
-                    isChildAccount: true,
-                    parentId: parentId.toHexString(),
-                    balance: 1000,
-                    balanceLastUpdated: growthCheckpoint,
-                    interest: 5,
-                    fixtureKey,
-                },
-                upsert: true,
-            },
-        },
-    ]);
+            };
+        }),
+    );
 
     await transactions.deleteMany({
-        childId: {$in: [
-            firstChildId.toHexString(),
-            spendChildId.toHexString(),
-            adjustmentChildId.toHexString(),
-            growthChildId.toHexString(),
-        ]},
+        $or: [
+            {childId: {$in: fixtures.children.map((child) => child.id)}},
+            {fixtureKey: {$regex: `^${fixtures.fixtureKey}`}},
+        ],
     });
 
     const adminApproved = 3;
-    await transactions.insertMany([
-        {
-            childId: firstChildId.toHexString(),
+    await transactions.insertMany(
+        fixtures.children.map((child) => ({
+            childId: child.id,
             originalBalance: 0,
-            finalBalance: 100,
-            date: today,
-            amount: 100,
+            finalBalance: child.balance,
+            date: checkpointFor(child),
+            amount: child.balance,
             reason: "Account Creation - Initial balance",
             approved: adminApproved,
             actorId: parentId.toHexString(),
-            fixtureKey: `${fixtureKey}-opening-first-child`,
-        },
-        {
-            childId: spendChildId.toHexString(),
-            originalBalance: 0,
-            finalBalance: 75,
-            date: today,
-            amount: 75,
-            reason: "Account Creation - Initial balance",
-            approved: adminApproved,
-            actorId: parentId.toHexString(),
-            fixtureKey: `${fixtureKey}-opening-spend-child`,
-        },
-        {
-            childId: adjustmentChildId.toHexString(),
-            originalBalance: 0,
-            finalBalance: 60,
-            date: today,
-            amount: 60,
-            reason: "Account Creation - Initial balance",
-            approved: adminApproved,
-            actorId: parentId.toHexString(),
-            fixtureKey: `${fixtureKey}-opening-adjustment-child`,
-        },
-        {
-            childId: growthChildId.toHexString(),
-            originalBalance: 0,
-            finalBalance: 1000,
-            date: growthCheckpoint,
-            amount: 1000,
-            reason: "Account Creation - Initial balance",
-            approved: adminApproved,
-            actorId: parentId.toHexString(),
-            fixtureKey: `${fixtureKey}-opening-growth-child`,
-        },
-    ]);
+            fixtureKey: `${fixtures.fixtureKey}-opening-${child.key}`,
+        })),
+    );
 
-    console.log("MongoDB integration fixtures are ready");
+    console.log(`MongoDB integration fixtures are ready in database ${databaseName}`);
 } finally {
     await client.close();
 }

@@ -1,0 +1,48 @@
+{
+  "fixtureKey": "playwright-mongo-integration",
+  "password": "pass123",
+  "registeredGuardianUsername": "playwright-registered-guardian",
+  "parent": {
+    "id": "65ada4aaf492160c42729148",
+    "username": "firstmongouser",
+    "displayName": "First Mongo Parent"
+  },
+  "children": [
+    {
+      "key": "primary",
+      "id": "65ada4aaf492160c42729149",
+      "username": "firstmongochild",
+      "displayName": "First Mongo Child",
+      "balance": 100,
+      "interest": 5,
+      "balanceAgeDays": 0
+    },
+    {
+      "key": "spend",
+      "id": "65ada4aaf492160c4272914a",
+      "username": "spendmoneychild",
+      "displayName": "Spend Money Child",
+      "balance": 75,
+      "interest": 5,
+      "balanceAgeDays": 0
+    },
+    {
+      "key": "adjustment",
+      "id": "65ada4aaf492160c4272914b",
+      "username": "adjustmentchild",
+      "displayName": "Adjustment Child",
+      "balance": 60,
+      "interest": 5,
+      "balanceAgeDays": 0
+    },
+    {
+      "key": "growth",
+      "id": "65ada4aaf492160c4272914c",
+      "username": "growthchild",
+      "displayName": "Growth Child",
+      "balance": 1000,
+      "interest": 5,
+      "balanceAgeDays": 30
+    }
+  ]
+}

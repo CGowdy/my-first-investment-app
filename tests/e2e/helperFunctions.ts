@@ -1,10 +1,15 @@
-import {APIRequestContext, expect, Page, Route} from '@playwright/test';
+import {expect, Page, Route} from '@playwright/test';
 import {ClientType} from '../../app/enums/clientType';
 import dotenv from "dotenv";
 import {guid} from "../../app/helper-functions";
+import {
+    mongoIntegrationPassword,
+    mongoIntegrationParent,
+    mongoIntegrationPrimaryChild,
+} from "./mongoIntegrationFixtures";
 
 dotenv.config();
-export const mongoChildId = '65ada4aaf492160c42729149';
+export const mongoChildId = mongoIntegrationPrimaryChild.id;
 export const baseUrl = async () : Promise<string> => {
     return process.env.PLAYWRIGHT_TEST_BASE_URL ?? 'http://127.0.0.1:3000';
 }
@@ -35,12 +40,12 @@ export const loginAsMockChild = async (page: Page, username?:string) => {
 
 export const loginAsMongoParent = async (page: Page) => {
     await configMongoEnvironment(page);
-    await performLogin(page, 'firstmongouser', 'pass123');
+    await performLogin(page, mongoIntegrationParent.username, mongoIntegrationPassword);
 }
 
 export const loginAsMongoChild = async (page: Page, username?:string) => {
     await configMongoEnvironment(page);
-    await performLogin(page, username??'firstmongochild', 'pass123');
+    await performLogin(page, username??mongoIntegrationPrimaryChild.username, mongoIntegrationPassword);
 }
 
 export const createMockChildRequest = async (page: Page) => {
@@ -89,7 +94,3 @@ export const configMongoEnvironment = async (page: Page) => {
         body: ClientType.Mongo
     }));
 };
-
-export const deleteMongoTransaction = async (request: APIRequestContext, transactionId:string) => {
-    await request.delete(`${await baseUrl()}/api/transactions/${transactionId}`);
-}

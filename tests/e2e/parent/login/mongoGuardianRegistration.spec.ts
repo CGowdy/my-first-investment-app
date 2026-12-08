@@ -1,5 +1,6 @@
 import {expect, test} from "@playwright/test";
 import {configMongoEnvironment} from "@playwrightHelpers";
+import {mongoIntegrationRegisteredGuardianUsername} from "../../mongoIntegrationFixtures";
 
 test("a new guardian can register against MongoDB", async ({page}) => {
     await configMongoEnvironment(page);
@@ -7,7 +8,7 @@ test("a new guardian can register against MongoDB", async ({page}) => {
 
     await page.getByRole("button", {name: "Create an account"}).click();
     await page.getByLabel("Display name").fill("Playwright Guardian");
-    await page.getByLabel("Username").fill("playwright-registered-guardian");
+    await page.getByLabel("Username").fill(mongoIntegrationRegisteredGuardianUsername);
     await page.getByLabel("Password", {exact: true}).fill("x");
     await page.getByLabel("Confirm password").fill("x");
     await page.getByRole("button", {name: "Create account", exact: true}).click();

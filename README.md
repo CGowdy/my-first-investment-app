@@ -82,13 +82,20 @@ Install the matching Chromium binary after a fresh Playwright update:
 npm run playwright:install
 ```
 
-Run live MongoDB scenarios separately because they require credentials and may change shared test data:
+Run live MongoDB scenarios separately because they require credentials and mutate reserved shared fixtures:
 
 ```powershell
 npm run test:e2e:integration
 ```
 
-The integration command first upserts deterministic Playwright-only accounts and clears transactions owned by those fixture account IDs. It does not touch other families or collections.
+Requirements:
+
+- Mongo connection settings (`MONGODB_URI` or username/password/host), `MONGODB_DATABASE`, and `AUTH_SECRET`
+- `MONGO_INTEGRATION_CONFIRM_DATABASE` set to the exact same value as `MONGODB_DATABASE` (safety latch)
+
+The integration command upserts deterministic Playwright-only accounts from `tests/e2e/mongo-integration-fixtures.json`, runs the serial `mongo-chromium` project, then removes only those reserved fixture IDs, usernames, and `fixtureKey` rows. It refuses to seed or clean when the confirm latch is missing or mismatched, and it does not wipe unrelated families.
+
+To schedule the same gate in GitHub Actions, set repository variable `ENABLE_MONGO_INTEGRATION=true` and configure the Mongo/AUTH secrets used by `.github/workflows/mongo-integration.yml`. Leave the variable unset to keep scheduled runs skipped; mock Chromium remains the default pull-request gate.
 
 ## Development approach
 

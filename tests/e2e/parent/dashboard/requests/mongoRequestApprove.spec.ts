@@ -1,5 +1,6 @@
 import {expect, test} from '@playwright/test';
 import {createMongoChildRequest, loginAsMongoParent, openMongoChildRequests} from "@playwrightHelpers";
+import {mongoIntegrationPrimaryChild} from "../../../mongoIntegrationFixtures";
 
 test.describe('Mongo Request Approval', () => {
     let currentTransactionId = '';
@@ -10,13 +11,13 @@ test.describe('Mongo Request Approval', () => {
         await openMongoChildRequests(page);
     });
 
-    test('should approve request', async ({page, request}) => {
+    test('should approve request', async ({page}) => {
         const requestComponent = page.getByText(`Request $10Reason: ${currentTransactionId}`);
         await expect(requestComponent).toBeVisible();
-        await expect(page.getByTestId('child-balance-65ada4aaf492160c42729149')).toHaveText('100');
+        await expect(page.getByTestId(`child-balance-${mongoIntegrationPrimaryChild.id}`)).toHaveText('100');
         await requestComponent.getByRole('button', {name: 'Approve'}).click();
         await expect(requestComponent).toBeHidden();
-        await expect(page.getByTestId('child-balance-65ada4aaf492160c42729149')).toHaveText('90');
+        await expect(page.getByTestId(`child-balance-${mongoIntegrationPrimaryChild.id}`)).toHaveText('90');
     });
 
 });
